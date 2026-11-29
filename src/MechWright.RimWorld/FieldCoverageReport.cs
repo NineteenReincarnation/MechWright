@@ -128,6 +128,32 @@ public static class FieldCoverageReport
         return result.ToString();
     }
 
+    /// <summary>Machine-readable XML sample evidence only; not a serialization schema.</summary>
+    public static string GenerateSampleJson(DefCatalog.CatalogScan scan)
+    {
+        ArgumentNullException.ThrowIfNull(scan);
+        if (!scan.IsGameInstallation)
+            throw new InvalidOperationException("请先连接合法 RimWorld 游戏安装目录。");
+
+        var rows = scan.NativeFields.EvidenceRows
+            .OrderBy(x => x.DefType, StringComparer.Ordinal)
+            .ThenBy(x => x.Path, StringComparer.Ordinal)
+            .ThenBy(x => x.Package, StringComparer.Ordinal)
+            .ThenBy(x => x.ClassContext, StringComparer.Ordinal)
+            .Select(x => new { x.DefType, x.Path, x.Package, x.ClassContext, x.Observations,
+                Evidence = "仅在样本出现" }).ToArray();
+        return System.Text.Json.JsonSerializer.Serialize(new
+        {
+            SchemaVersion = 1,
+            Scope = "Nonempty XML text leaves; explicit Class context only",
+            GameLoadVerified = false,
+            Packages = scan.Packages.OrderBy(x => x.Name, StringComparer.Ordinal)
+                .Select(x => new { x.Name, x.Present, x.DefinitionCount }).ToArray(),
+            WarningCount = scan.Warnings.Count,
+            Rows = rows
+        }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+    }
+
     private static bool IncludesPackage(string sourcePackages, string package) =>
         sourcePackages.Split(" / ", StringSplitOptions.RemoveEmptyEntries)
             .Contains(package, StringComparer.Ordinal);
