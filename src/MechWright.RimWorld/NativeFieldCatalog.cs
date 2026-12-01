@@ -125,9 +125,10 @@ public sealed class NativeFieldCatalog
                 if (!data.TryGetValue(key, out var counter))
                     data[key] = counter = new Counter();
                 counter.Add(value, source.Package, segments.Contains("li") ||
-                    element.Ancestors().Any(ancestor =>
-                        !ReferenceEquals(ancestor, source.Xml) &&
-                        ancestor.Attribute("Class") != null));
+                    element.AncestorsAndSelf()
+                        .TakeWhile(ancestor => !ReferenceEquals(ancestor, source.Xml))
+                        .Any(ancestor => ancestor.Attribute("Class") != null) ||
+                    source.Xml.Attribute("Class") != null);
             }
         }
         return new NativeFieldCatalog(data.Select(x => x.Value.ToField(x.Key.Type, x.Key.Path))
