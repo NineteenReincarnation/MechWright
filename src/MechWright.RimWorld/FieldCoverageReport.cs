@@ -154,6 +154,35 @@ public static class FieldCoverageReport
         }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
     }
 
+
+    /// <summary>Deterministic CSV export of observed XML sample evidence only.</summary>
+    public static string GenerateSampleCsv(DefCatalog.CatalogScan scan)
+    {
+        ArgumentNullException.ThrowIfNull(scan);
+        if (!scan.IsGameInstallation)
+            throw new InvalidOperationException("请先连接合法 RimWorld 游戏安装目录。");
+
+        var result = new StringBuilder();
+        result.AppendLine("def_type,xml_path,package,class_context,observations,evidence_status");
+        foreach (var row in scan.NativeFields.EvidenceRows
+                     .OrderBy(x => x.DefType, StringComparer.Ordinal)
+                     .ThenBy(x => x.Path, StringComparer.Ordinal)
+                     .ThenBy(x => x.Package, StringComparer.Ordinal)
+                     .ThenBy(x => x.ClassContext, StringComparer.Ordinal))
+        {
+            result.Append(Csv(row.DefType)).Append(',')
+                .Append(Csv(row.Path)).Append(',')
+                .Append(Csv(row.Package)).Append(',')
+                .Append(Csv(row.ClassContext)).Append(',')
+                .Append(row.Observations.ToString(CultureInfo.InvariantCulture)).Append(',')
+                .AppendLine(Csv("仅在样本出现"));
+        }
+        return result.ToString();
+    }
+
+    private static string Csv(string value) =>
+        "\"" + value.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"";
+
     private static bool IncludesPackage(string sourcePackages, string package) =>
         sourcePackages.Split(" / ", StringSplitOptions.RemoveEmptyEntries)
             .Contains(package, StringComparer.Ordinal);
