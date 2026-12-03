@@ -162,8 +162,13 @@ public static class FieldCoverageReport
         if (!scan.IsGameInstallation)
             throw new InvalidOperationException("请先连接合法 RimWorld 游戏安装目录。");
 
+        // RFC 4180 records use CRLF regardless of the host OS. Avoid
+        // AppendLine so identical evidence produces byte-identical exports
+        // on Windows, Linux, and macOS.
+        const string newline = "\r\n";
         var result = new StringBuilder();
-        result.AppendLine("def_type,xml_path,package,class_context,observations,evidence_status");
+        result.Append("def_type,xml_path,package,class_context,observations,evidence_status")
+            .Append(newline);
         foreach (var row in scan.NativeFields.EvidenceRows
                      .OrderBy(x => x.DefType, StringComparer.Ordinal)
                      .ThenBy(x => x.Path, StringComparer.Ordinal)
@@ -175,7 +180,8 @@ public static class FieldCoverageReport
                 .Append(Csv(row.Package)).Append(',')
                 .Append(Csv(row.ClassContext)).Append(',')
                 .Append(row.Observations.ToString(CultureInfo.InvariantCulture)).Append(',')
-                .AppendLine(Csv("仅在样本出现"));
+                .Append(Csv("仅在样本出现"))
+                .Append(newline);
         }
         return result.ToString();
     }
