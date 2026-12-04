@@ -344,7 +344,6 @@ public sealed partial class MainWindow : Window
     {
         try
         {
-            var report = _vm.GenerateFieldEvidenceReport();
             var destination = await StorageProvider.SaveFilePickerAsync(
                 new FilePickerSaveOptions
                 {
@@ -352,13 +351,24 @@ public sealed partial class MainWindow : Window
                     SuggestedFileName = "MechWright-Field-Evidence.md",
                     FileTypeChoices =
                     [
-                        new FilePickerFileType("Markdown") { Patterns = ["*.md"] }
+                        new FilePickerFileType("Markdown") { Patterns = ["*.md"] },
+                        new FilePickerFileType("JSON · XML 样本证据") { Patterns = ["*.json"] },
+                        new FilePickerFileType("CSV · XML 样本证据") { Patterns = ["*.csv"] }
                     ],
                     DefaultExtension = "md",
                     ShowOverwritePrompt = true
                 });
             var path = destination?.TryGetLocalPath();
             if (path == null) return;
+            var extension = Path.GetExtension(path);
+            var format = extension.ToLowerInvariant() switch
+            {
+                ".json" => "json",
+                ".csv" => "csv",
+                ".md" => "md",
+                _ => throw new InvalidOperationException("证据报告仅支持 .md、.json 或 .csv 文件。")
+            };
+            var report = _vm.GenerateFieldEvidenceReport(format);
             await AtomicFileWriter.WriteAsync(path, report);
             _vm.StatusMessage("已导出本机字段证据清单 · " + path +
                 " · 观察字段和 CLR 候选不等于游戏加载验证");
