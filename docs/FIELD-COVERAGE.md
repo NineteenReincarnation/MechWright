@@ -186,3 +186,12 @@
 - ViewModel 统一通过格式参数分派三种报告；未知格式明确拒绝，不会回退成错误扩展名内容。
 - JSON/CSV 仍严格标记为“仅在样本出现”，只含非空 XML 文本叶节点及显式 Class 上下文；不混入 DLL 候选，不宣称 XML 可写或游戏加载通过。
 - 本轮未获得实际游戏安装扫描数据；也未执行编译、UI Smoke 或单元测试。需要 CI 验证文件选择器在 Windows Avalonia 环境中的扩展名行为，尤其是用户手动修改扩展名的情形。
+
+## 2026-12-05 验收：三格式证据导出 UI 与 Windows CI
+
+- 复核当前 `main`：字段证据导出入口位于主窗口左侧，提供 Markdown、JSON、CSV 文件类型；根据最终保存路径扩展名分派到 `Generate`、`GenerateSampleJson`、`GenerateSampleCsv`，并复用 `AtomicFileWriter`。ViewModel 格式分派拒绝未知格式；没有新增向导。
+- 查询提交 `1e00fe7c0c736d6af9c81866ed2157a607a44b33` 的 push 工作流：Run [47395067087](https://github.com/NineteenReincarnation/MechWright/actions/runs/47395067087) 于本次复核时已完成且结论为 **success**。build job 的 Restore、Release Build、Tests、Windows desktop publish、UI workflow smoke、bundle verification 和 app sync 步骤全部成功。随后自动生成的 `ff1342bc019ad84cc46a2bab1f1a48a59f528b39` 仅更新 `app/MechWright.App.exe`，属于该工作流发布产物，不是新的源码功能。
+- 本次核对的 `NativeFieldCatalogTests` 已覆盖普通标量、列表成员、多态父容器、手工构造不安全路径、拒绝修改时文档不变等情形；但没有找到独立的 `FieldCoverageReportTests`。因此 CSV 的引号/逗号/CR/LF、CRLF 字节、JSON 反序列化及跨格式确定性仍缺少专项单元测试。CI 成功只说明现有测试通过，不代表这些未写的断言已验证。
+- **发现的台账缺口**：当前 JSON/CSV 记录仍只含 Def 类型、相对路径、包、显式 Class 上下文和出现次数；缺少游戏构建号、源文件 SHA-256、DLL 成员声明类型、导入编辑导出重载状态及游戏加载状态。因此它们是样本观察导出，不符合 `FIELD-EVIDENCE-LEDGER.md` 所定义的完整逐条审计记录格式；不得将其称为完整证据台账。
+- 未取得本机 RimWorld 1.7 Core / Royalty / Ideology / Biotech / Anomaly / Odyssey 安装目录扫描结果或真实游戏加载凭证。样本数量与实际覆盖率仍未知；本次没有新增“已确认可写入 XML”字段。
+- **下一步**：先为 `FieldCoverageReport` 增加独立单元测试，固定 CSV RFC 4180 转义和 CRLF、JSON schema/排序及非法安装目录拒绝行为；再扩展扫描源记录，使包内每个 XML occurrence 能关联源文件相对路径与 SHA-256、游戏版本来源及显式 Class；最后按台账定义实现四级证据状态和扫描差异，而不是给现有样本行补造 DLL / roundtrip / load 值。
