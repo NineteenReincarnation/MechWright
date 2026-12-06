@@ -195,3 +195,35 @@
 - **发现的台账缺口**：当前 JSON/CSV 记录仍只含 Def 类型、相对路径、包、显式 Class 上下文和出现次数；缺少游戏构建号、源文件 SHA-256、DLL 成员声明类型、导入编辑导出重载状态及游戏加载状态。因此它们是样本观察导出，不符合 `FIELD-EVIDENCE-LEDGER.md` 所定义的完整逐条审计记录格式；不得将其称为完整证据台账。
 - 未取得本机 RimWorld 1.7 Core / Royalty / Ideology / Biotech / Anomaly / Odyssey 安装目录扫描结果或真实游戏加载凭证。样本数量与实际覆盖率仍未知；本次没有新增“已确认可写入 XML”字段。
 - **下一步**：先为 `FieldCoverageReport` 增加独立单元测试，固定 CSV RFC 4180 转义和 CRLF、JSON schema/排序及非法安装目录拒绝行为；再扩展扫描源记录，使包内每个 XML occurrence 能关联源文件相对路径与 SHA-256、游戏版本来源及显式 Class；最后按台账定义实现四级证据状态和扫描差异，而不是给现有样本行补造 DLL / roundtrip / load 值。
+
+
+## 2026-12-06 复核：逐文件来源与现有验收能力的边界
+
+本次从当前 `main` 重新核对 `DefCatalog`、`NativeFieldCatalog`、`GameAssemblyFieldCatalog`、`GameLoadEvidence`、相关测试及证据规范。记录以下实现状态，避免把不同层级的能力合并计数：
+
+- `DefCatalog.Scan` 已按 Core / Royalty / Ideology / Biotech / Anomaly / Odyssey 发现 Def XML 文件，并把每个定义的来源包和本地文件路径传入 `SourceDef`；扫描同时读取本机 `Assembly-CSharp.dll` 的 ECMA-335 元数据。当前 `NativeFieldCatalog.Evidence` 聚合键仍是 Def 类型、路径、包和显式 Class 上下文，**没有保留逐条来源文件相对路径，也没有在字段证据行中记录源文件 SHA-256**。因此不能从现有聚合行重建证据规范要求的逐文件 occurrence。
+- `GameAssemblyFieldCatalog` 已用 `PEReader` / `MetadataReader` 读取公开实例字段、有限的嵌套对象及枚举候选，不加载或执行游戏程序集。它目前只枚举有限的 Def 根类型，嵌套展开仅允许明确的 `race` 与 `graphicData` 分支，且有深度和数量上限；这是一份受限 CLR 候选目录，不是 XML loader schema，也不覆盖所有 Def、属性、集合、泛型、多态或私有成员。
+- `GameLoadEvidence` 已有 Player.log 脱敏摘要、工程 XML 指纹、人工验收清单和导出目录 XML 对照能力。日志扫描只保留行号、类别和匹配 DefName，不保留原始日志/路径；安静日志不证明加载成功。工程指纹表示当前编辑器 XML 快照，**不证明游戏实际运行的是该快照**。人工勾选也必须继续标记为用户确认，不应自动升级为机器验证。
+- 已存在的 `GameExportDiskRoundtripTests` 覆盖多文件导出后重导入的 XML 对照、未知节点/注释/ParentName/MayRequire/Class 保留，以及导出后文件发生变化时的差异发现。这是合成工程往返证据，不是每个原版字段的逐项可写入证明，也不覆盖真实游戏加载。
+- `GameAssemblyFieldCatalogTests` 与 `GameLoadEvidenceTests` 当前使用测试程序集和合成日志；它们验证元数据读取器及日志分析器行为，不构成官方 RimWorld DLL / Player.log 的实测结果。
+
+### 当前统计口径修正
+
+| 维度 | 当前可报告 | 当前不可报告 |
+| --- | --- | --- |
+| DLC 包 | 扫描时目录存在性、含 defName 定义数 | DLC 是否在游戏中启用、实际加载顺序 |
+| XML 字段 | 非空文本叶节点的聚合路径、样本出现计数 | 全部合法字段总数、属性/空容器/补丁最终结果 |
+| XML 来源 | 扫描内部可定位原始文件 | 证据行级 source-relative-path 与 source SHA-256 |
+| DLL | 有限 Def 根类型的公开 CLR 字段候选 | XML 序列化可写性、完整继承/多态/集合 schema |
+| 往返 | 合成工程文件级导出/重导入一致性 | 每个原版字段与每个 DLC 的逐字段往返覆盖 |
+| 游戏加载 | 用户提供日志的可疑错误线索、人工清单 | 自动证明某个工程快照已在目标 DLC 组合加载成功 |
+
+### 下一项具体实现（延续 MW-01 / MW-04）
+
+1. 给 `SourceDef` 增加包内相对源文件路径和源文件 SHA-256（同一 XML 文件只计算一次）；绝不把本机绝对路径写入导出报告。
+2. 将 `NativeFieldCatalog.Evidence` 的聚合键扩展为 Def 类型、字段路径、包、相对源文件、显式 Class 上下文，并保留逐文件出现次数；不要把跨文件次数压缩后伪装成可追溯 occurrence。
+3. JSON / CSV 增加版本来源、source-relative-path、source_sha256 字段；未知游戏构建号必须留空/unknown，不能从文件夹名称猜测。
+4. 为字段证据报告增加专项测试：路径脱敏、源文件哈希稳定性、同一路径跨文件分组、相同文件多个 Def 的计数、CSV RFC 4180 CRLF/引号/逗号/CR/LF、JSON schema 与排序、非游戏目录拒绝。
+5. 只有完成特定字段的官方样本定位、选中节点编辑、导出重载及未知节点/继承/条件属性保留测试后，才把该字段从 `sample_only` 提升为 `confirmed_xml_writable`；游戏加载仍独立记录。
+
+本次复核没有取得用户本机 RimWorld 1.7 安装扫描结果、官方 DLC 字段逐项加载结果或可验证的实际游戏运行日志，因此**没有新增已确认可写入 XML 的字段，覆盖率仍未知**。
