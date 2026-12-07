@@ -148,4 +148,35 @@ public sealed class NativeFieldCatalogTests
         Assert.False(document.IsDirty);
     }
 
+
+    [Fact]
+    public void EvidenceKeepsSeparateSourceFilesAndHashesForSameField()
+    {
+        var first = new VanillaMechanoidLibrary.SourceDef(
+            "ThingDef", "MP_One", null, null, "Biotech", "absolute/one.xml",
+            XElement.Parse("<ThingDef><statBases><MoveSpeed>4.1</MoveSpeed></statBases></ThingDef>"))
+        {
+            SourceRelativePath = "Defs/One.xml",
+            SourceSha256 = new string('A', 64)
+        };
+        var second = new VanillaMechanoidLibrary.SourceDef(
+            "ThingDef", "MP_Two", null, null, "Biotech", "absolute/two.xml",
+            XElement.Parse("<ThingDef><statBases><MoveSpeed>4.2</MoveSpeed></statBases></ThingDef>"))
+        {
+            SourceRelativePath = "Defs/Two.xml",
+            SourceSha256 = new string('B', 64)
+        };
+
+        var rows = NativeFieldCatalog.Build([first, second]).EvidenceRows
+            .Where(x => x.Path == "statBases/MoveSpeed").ToArray();
+
+        Assert.Equal(2, rows.Length);
+        Assert.Equal(new[] { "Defs/One.xml", "Defs/Two.xml" },
+            rows.Select(x => x.SourceRelativePath).ToArray());
+        Assert.Equal(new string('A', 64), rows[0].SourceSha256);
+        Assert.Equal(new string('B', 64), rows[1].SourceSha256);
+        Assert.All(rows, row => Assert.Equal("Biotech", row.Package));
+    }
+
+
 }
