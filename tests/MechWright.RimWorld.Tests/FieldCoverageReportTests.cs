@@ -1,0 +1,50 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using MechWright.RimWorld;
+using Xunit;
+
+namespace MechWright.RimWorld.Tests;
+
+public sealed class FieldCoverageReportTests
+{
+    [Fact]
+    public async Task ScanAndEvidenceExportsRetainPackageRelativePathAndExactFileHash()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "mechwright-field-evidence-" +
+            Guid.NewGuid().ToString("N"));
+        var defs = Path.Combine(root, "Data", "Core", "Defs");
+        Directory.CreateDirectory(defs);
+        try
+        {
+            const string xml = "<Defs><ThingDef><defName>MP_EvidenceFixture</defName>" +
+                "<statBases><MoveSpeed>4.2</MoveSpeed></statBases></ThingDef></Defs>";
+            var file = Path.Combine(defs, "Units.xml");
+            await File.WriteAllTextAsync(file, xml, new UTF8Encoding(false));
+            var expectedHash = Convert.ToHexString(SHA256.HashData(
+                await File.ReadAllBytesAsync(file)));
+
+            var scan = await DefCatalog.ScanFullAsync(root);
+            Assert.True(scan.IsGameInstallation);
+            var row = Assert.Single(scan.NativeFields.EvidenceRows.Where(x =>
+                x.Path == "statBases/MoveSpeed"));
+            Assert.Equal("Units.xml", row.SourceRelativePath);
+            Assert.Equal(expectedHash, row.SourceSha256);
+
+            using var json = JsonDocument.Parse(FieldCoverageReport.GenerateSampleJson(scan));
+            var jsonRow = Assert.Single(json.RootElement.GetProperty("Rows").EnumerateArray());
+            Assert.Equal("Units.xml", jsonRow.GetProperty("SourceRelativePath").GetString());
+            Assert.Equal(expectedHash, jsonRow.GetProperty("SourceSha256").GetString());
+
+            var csv = FieldCoverageReport.GenerateSampleCsv(scan);
+            Assert.StartsWith("def_type,xml_path,package,class_context,source_relative_path,source_sha256,observations,evidence_status\r\n",
+                csv, StringComparison.Ordinal);
+            Assert.Contains("\"Units.xml\",\"" + expectedHash + "\"",
+                csv, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+}
