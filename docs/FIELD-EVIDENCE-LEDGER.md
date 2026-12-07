@@ -51,3 +51,14 @@ Do not copy official XML, game DLLs, or textures into the repository. Scan a use
 ## Implementation handoff
 
 Current `FieldCoverageReport` produces a Markdown inventory from local scan evidence. The next concrete engineering step is a deterministic CSV/JSON export matching this ledger, then a diff against the prior scan keyed by build/package/type/path/class. Only after that should the UI expose per-field provenance and verified write controls. This document adds **no newly verified game fields** and requires no CI build.
+
+## 2026-12-07 implementation update
+
+The scanner now preserves per-source identity for observed XML leaf evidence:
+
+- `SourceDef.SourceRelativePath`: path relative to the package `Defs` directory, normalized to `/`.
+- `SourceDef.SourceSha256`: uppercase SHA-256 of the exact source XML file bytes, computed once per scanned XML file and reused for each Def in that file.
+- `NativeFieldCatalog.Evidence`: source path and hash are part of the evidence key, so identical `(package, def_type, xml_path, runtime_class)` observations from separate files remain separate rows.
+- JSON and CSV sample exports include the source-relative path and SHA-256. Their status remains `sample_only`.
+
+This does not yet populate `game_build`, actual CLR declaring member identity, XML roundtrip result, or game-load result. Those remain unknown rather than inferred. The hash identifies source bytes; it does not prove the game loaded those bytes.
