@@ -236,3 +236,5 @@
 - 新增 `NativeFieldCatalogTests.EvidenceKeepsSeparateSourceFilesAndHashesForSameField`：用同包、同路径、不同源文件及不同哈希验证逐文件隔离。该测试是合成数据测试，不是实际 RimWorld 安装扫描。
 - 真实 Core / DLC 的游戏构建版本目前尚未从可靠的安装元数据读取，不能将扫描时间或 DLL 版本猜作游戏 Build；该字段仍未纳入本轮导出。
 - 下一步：为扫描结果增加可验证的游戏版本来源；补充 JSON/CSV 序列化回归、源文件变化后哈希变化测试，并将 XML 往返与游戏加载结果分别绑定到具体证据记录。真实全字段覆盖率仍未知。
+
+- 新增 `FieldCoverageReportTests.ScanAndEvidenceExportsRetainPackageRelativePathAndExactFileHash`：构造临时 `Data/Core/Defs` 安装树，实际走 `DefCatalog.ScanFullAsync`，核对文件字节 SHA-256、包内相对路径及 JSON/CSV 导出字段；仍是合成安装目录测试，不代表官方游戏内容验证。
