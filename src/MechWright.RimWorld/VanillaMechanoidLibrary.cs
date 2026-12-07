@@ -15,6 +15,9 @@ public sealed class VanillaMechanoidLibrary
         string Type, string? Name, string? TemplateName, string? ParentName,
         string Package, string FilePath, XElement Xml)
     {
+        public string SourceRelativePath { get; init; } = "";
+        public string SourceSha256 { get; init; } = "";
+
         public bool IsAbstract =>
             string.Equals(Xml.Attribute("Abstract")?.Value, "True",
                 StringComparison.OrdinalIgnoreCase);
