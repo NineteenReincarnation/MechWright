@@ -62,3 +62,5 @@ The scanner now preserves per-source identity for observed XML leaf evidence:
 - JSON and CSV sample exports include the source-relative path and SHA-256. Their status remains `sample_only`.
 
 This does not yet populate `game_build`, actual CLR declaring member identity, XML roundtrip result, or game-load result. Those remain unknown rather than inferred. The hash identifies source bytes; it does not prove the game loaded those bytes.
+
+A synthetic-installation regression test now exercises `DefCatalog.ScanFullAsync` through JSON and CSV export, comparing the recorded SHA-256 against the exact source file bytes. It validates the implementation path only; it does not supply official RimWorld sample data or a game-load result.
