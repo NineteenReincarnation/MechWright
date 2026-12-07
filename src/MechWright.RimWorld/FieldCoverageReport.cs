@@ -140,6 +140,8 @@ public static class FieldCoverageReport
             .ThenBy(x => x.Path, StringComparer.Ordinal)
             .ThenBy(x => x.Package, StringComparer.Ordinal)
             .ThenBy(x => x.ClassContext, StringComparer.Ordinal)
+            .ThenBy(x => x.SourceRelativePath, StringComparer.Ordinal)
+            .ThenBy(x => x.SourceSha256, StringComparer.Ordinal)
             .Select(x => new { x.DefType, x.Path, x.Package, x.ClassContext,
                 x.SourceRelativePath, x.SourceSha256, x.Observations,
                 Evidence = "仅在样本出现" }).ToArray();
@@ -174,7 +176,9 @@ public static class FieldCoverageReport
                      .OrderBy(x => x.DefType, StringComparer.Ordinal)
                      .ThenBy(x => x.Path, StringComparer.Ordinal)
                      .ThenBy(x => x.Package, StringComparer.Ordinal)
-                     .ThenBy(x => x.ClassContext, StringComparer.Ordinal))
+                     .ThenBy(x => x.ClassContext, StringComparer.Ordinal)
+                     .ThenBy(x => x.SourceRelativePath, StringComparer.Ordinal)
+                     .ThenBy(x => x.SourceSha256, StringComparer.Ordinal))
         {
             result.Append(Csv(row.DefType)).Append(',')
                 .Append(Csv(row.Path)).Append(',')
