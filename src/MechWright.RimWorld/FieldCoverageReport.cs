@@ -140,7 +140,8 @@ public static class FieldCoverageReport
             .ThenBy(x => x.Path, StringComparer.Ordinal)
             .ThenBy(x => x.Package, StringComparer.Ordinal)
             .ThenBy(x => x.ClassContext, StringComparer.Ordinal)
-            .Select(x => new { x.DefType, x.Path, x.Package, x.ClassContext, x.Observations,
+            .Select(x => new { x.DefType, x.Path, x.Package, x.ClassContext,
+                x.SourceRelativePath, x.SourceSha256, x.Observations,
                 Evidence = "仅在样本出现" }).ToArray();
         return System.Text.Json.JsonSerializer.Serialize(new
         {
@@ -167,7 +168,7 @@ public static class FieldCoverageReport
         // on Windows, Linux, and macOS.
         const string newline = "\r\n";
         var result = new StringBuilder();
-        result.Append("def_type,xml_path,package,class_context,observations,evidence_status")
+        result.Append("def_type,xml_path,package,class_context,source_relative_path,source_sha256,observations,evidence_status")
             .Append(newline);
         foreach (var row in scan.NativeFields.EvidenceRows
                      .OrderBy(x => x.DefType, StringComparer.Ordinal)
@@ -179,6 +180,8 @@ public static class FieldCoverageReport
                 .Append(Csv(row.Path)).Append(',')
                 .Append(Csv(row.Package)).Append(',')
                 .Append(Csv(row.ClassContext)).Append(',')
+                .Append(Csv(row.SourceRelativePath)).Append(',')
+                .Append(Csv(row.SourceSha256)).Append(',')
                 .Append(row.Observations.ToString(CultureInfo.InvariantCulture)).Append(',')
                 .Append(Csv("仅在样本出现"))
                 .Append(newline);
