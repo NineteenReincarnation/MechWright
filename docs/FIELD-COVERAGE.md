@@ -227,3 +227,12 @@
 5. 只有完成特定字段的官方样本定位、选中节点编辑、导出重载及未知节点/继承/条件属性保留测试后，才把该字段从 `sample_only` 提升为 `confirmed_xml_writable`；游戏加载仍独立记录。
 
 本次复核没有取得用户本机 RimWorld 1.7 安装扫描结果、官方 DLC 字段逐项加载结果或可验证的实际游戏运行日志，因此**没有新增已确认可写入 XML 的字段，覆盖率仍未知**。
+
+
+## 2026-12-07 增量：逐文件 XML 来源身份（MW-01）
+
+- `VanillaMechanoidLibrary.SourceDef`NaN`NativeFieldCatalog.Evidence` 的聚合键现在包含来源相对路径与 SHA-256。相同 Def 类型/字段路径/包/Class 若来自不同 XML 文件，不再被合并成无法追溯的一条记录。
+- JSON 与 CSV 样本报告新增 `SourceRelativePath` / `SourceSha256`（CSV 列为 `source_relative_path` / `source_sha256`），仍明确标注为“仅在样本出现”；此项没有提升任何字段的证据等级。
+- 新增 `NativeFieldCatalogTests.EvidenceKeepsSeparateSourceFilesAndHashesForSameField`：用同包、同路径、不同源文件及不同哈希验证逐文件隔离。该测试是合成数据测试，不是实际 RimWorld 安装扫描。
+- 真实 Core / DLC 的游戏构建版本目前尚未从可靠的安装元数据读取，不能将扫描时间或 DLL 版本猜作游戏 Build；该字段仍未纳入本轮导出。
+- 下一步：为扫描结果增加可验证的游戏版本来源；补充 JSON/CSV 序列化回归、源文件变化后哈希变化测试，并将 XML 往返与游戏加载结果分别绑定到具体证据记录。真实全字段覆盖率仍未知。
