@@ -1,4 +1,5 @@
 using System.Xml;
+using System.Security.Cryptography;
 using System.Xml.Linq;
 using MechWright.Core;
 
@@ -81,7 +82,11 @@ public static class DefCatalog
                         if (warnings.Count < 20) warnings.Add("Skipped oversized XML: " + path);
                         continue;
                     }
-                    var doc = DefDocument.Parse(File.ReadAllText(path), path);
+                    var sourceText = File.ReadAllText(path);
+                    var sourceHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));
+                    var relativePath = Path.GetRelativePath(folder, path)
+                        .Replace(Path.DirectorySeparatorChar, '/');
+                    var doc = DefDocument.Parse(sourceText, path);
                     if (doc.Xml.Root?.Name.LocalName != "Defs") continue;
                     foreach (var e in doc.Xml.Root.Elements())
                     {
@@ -93,7 +98,11 @@ public static class DefCatalog
                         if (string.IsNullOrEmpty(name) && string.IsNullOrEmpty(template)) continue;
                         if (isGameInstallation)
                             sources.Add(new VanillaMechanoidLibrary.SourceDef(
-                                type, name, template, parent, package, path, e));
+                                type, name, template, parent, package, path, e)
+                            {
+                                SourceRelativePath = relativePath,
+                                SourceSha256 = sourceHash
+                            });
                         if (!string.IsNullOrEmpty(name))
                         {
                             entries.Add(new CatalogEntry(
