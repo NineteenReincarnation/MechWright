@@ -23,7 +23,8 @@ public sealed class NativeFieldCatalog
     }
 
     public sealed record Evidence(string DefType, string Path, string Package,
-        string ClassContext, int Observations);
+        string ClassContext, string SourceRelativePath, string SourceSha256,
+        int Observations);
 
     private sealed class Counter
     {
@@ -98,7 +99,8 @@ public sealed class NativeFieldCatalog
         CancellationToken token = default)
     {
         var data = new Dictionary<(string Type, string Path), Counter>();
-        var evidence = new Dictionary<(string Type, string Path, string Package, string Context), int>();
+        var evidence = new Dictionary<(string Type, string Path, string Package, string Context,
+            string SourceRelativePath, string SourceSha256), int>();
         foreach (var source in sources)
         {
             token.ThrowIfCancellationRequested();
@@ -119,7 +121,8 @@ public sealed class NativeFieldCatalog
                     .Where(x => x.Element.Attribute("Class") != null)
                     .Select(x => x.Depth.ToString(CultureInfo.InvariantCulture) + ":" +
                         x.Element.Attribute("Class")!.Value));
-                var evidenceKey = (source.Type, path, source.Package, context);
+                var evidenceKey = (source.Type, path, source.Package, context,
+                    source.SourceRelativePath, source.SourceSha256);
                 evidence[evidenceKey] = evidence.GetValueOrDefault(evidenceKey) + 1;
                 var key = (source.Type, path);
                 if (!data.TryGetValue(key, out var counter))
@@ -135,7 +138,7 @@ public sealed class NativeFieldCatalog
             .OrderBy(x => x.DefType, StringComparer.Ordinal)
             .ThenBy(x => x.Path, StringComparer.Ordinal).ToArray(),
             evidence.Select(x => new Evidence(x.Key.Type, x.Key.Path, x.Key.Package,
-                    x.Key.Context, x.Value))
+                    x.Key.Context, x.Key.SourceRelativePath, x.Key.SourceSha256, x.Value))
                 .OrderBy(x => x.DefType, StringComparer.Ordinal)
                 .ThenBy(x => x.Path, StringComparer.Ordinal)
                 .ThenBy(x => x.Package, StringComparer.Ordinal)
