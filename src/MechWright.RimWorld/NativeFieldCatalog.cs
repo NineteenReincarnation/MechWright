@@ -142,7 +142,9 @@ public sealed class NativeFieldCatalog
                 .OrderBy(x => x.DefType, StringComparer.Ordinal)
                 .ThenBy(x => x.Path, StringComparer.Ordinal)
                 .ThenBy(x => x.Package, StringComparer.Ordinal)
-                .ThenBy(x => x.ClassContext, StringComparer.Ordinal).ToArray());
+                .ThenBy(x => x.ClassContext, StringComparer.Ordinal)
+                .ThenBy(x => x.SourceRelativePath, StringComparer.Ordinal)
+                .ThenBy(x => x.SourceSha256, StringComparer.Ordinal).ToArray());
     }
 
     public static void Apply(
