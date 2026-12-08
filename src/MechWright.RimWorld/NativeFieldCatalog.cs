@@ -109,6 +109,8 @@ public sealed class NativeFieldCatalog
                 // Fields with child elements represent nested containers, never flat scalars.
                 if (element.HasElements || element.Nodes().Any(n => n is not XText and not XCData))
                     continue;
+                // defName identifies the Def; it is not an editable configuration field.
+                if (element.Name.LocalName == "defName") continue;
                 var value = element.Value.Trim();
                 if (value.Length == 0) continue;
                 var segments = element.AncestorsAndSelf()

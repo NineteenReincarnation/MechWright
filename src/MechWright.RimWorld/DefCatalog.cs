@@ -82,8 +82,13 @@ public static class DefCatalog
                         if (warnings.Count < 20) warnings.Add("Skipped oversized XML: " + path);
                         continue;
                     }
-                    var sourceText = File.ReadAllText(path);
-                    var sourceHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));
+                    // Hash and parse the same byte snapshot so concurrent changes cannot
+                    // make the recorded provenance disagree with the parsed XML content.
+                    var sourceBytes = File.ReadAllBytes(path);
+                    var sourceHash = Convert.ToHexString(SHA256.HashData(sourceBytes));
+                    using var contentStream = new MemoryStream(sourceBytes, writable: false);
+                    using var reader = new StreamReader(contentStream, detectEncodingFromByteOrderMarks: true);
+                    var sourceText = reader.ReadToEnd();
                     var relativePath = Path.GetRelativePath(folder, path)
                         .Replace(Path.DirectorySeparatorChar, '/');
                     var doc = DefDocument.Parse(sourceText, path);

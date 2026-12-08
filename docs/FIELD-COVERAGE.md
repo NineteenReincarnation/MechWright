@@ -238,3 +238,12 @@
 - 下一步：为扫描结果增加可验证的游戏版本来源；补充 JSON/CSV 序列化回归、源文件变化后哈希变化测试，并将 XML 往返与游戏加载结果分别绑定到具体证据记录。真实全字段覆盖率仍未知。
 
 - 新增 `FieldCoverageReportTests.ScanAndEvidenceExportsRetainPackageRelativePathAndExactFileHash`：构造临时 `Data/Core/Defs` 安装树，实际走 `DefCatalog.ScanFullAsync`，核对文件字节 SHA-256、包内相对路径及 JSON/CSV 导出字段；仍是合成安装目录测试，不代表官方游戏内容验证。
+
+
+## 2026-12-08 CI correction: exclude Def identity from field evidence
+
+- Run #405 for commit `2d05397` built successfully but its test stage failed: the scanner-to-export fixture expected one sample row and received both `defName` and `statBases/MoveSpeed`.
+- `defName` identifies a Def; it is not a configurable field. The native field scanner now excludes it from observed field paths and evidence rows.
+- Source XML is now read into one byte snapshot; SHA-256 and XML parsing both use those same bytes. This prevents a concurrent file change from making the recorded provenance disagree with parsed content.
+- These are scanner correctness/provenance improvements. They do not add any RimWorld field to the confirmed-writable category. The synthetic fixture uses an `MP_` DefName and is not official game evidence.
+- Run #405: Release build succeeded; tests failed 1 / 173, with 172 passed. Desktop publish and UI smoke were skipped after the test failure. The corrective commit requires a fresh successful push CI before acceptance.
