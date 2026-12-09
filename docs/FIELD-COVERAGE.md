@@ -247,3 +247,19 @@
 - Source XML is now read into one byte snapshot; SHA-256 and XML parsing both use those same bytes. This prevents a concurrent file change from making the recorded provenance disagree with parsed content.
 - These are scanner correctness/provenance improvements. They do not add any RimWorld field to the confirmed-writable category. The synthetic fixture uses an `MP_` DefName and is not official game evidence.
 - Run #405: Release build succeeded; tests failed 1 / 173, with 172 passed. Desktop publish and UI smoke were skipped after the test failure. The corrective commit requires a fresh successful push CI before acceptance.
+
+
+## 2026-12-09 验收：来源快照修复通过 Windows CI
+
+- 对修复提交 `7116a154845078ddcb91d39ce8a4c16b418c3bf1` 查询 push 工作流，Run [#406](https://github.com/NineteenReincarnation/MechWright/actions/runs/48127785452) 已完成且结论为 **success**。
+- build job 的 Restore、Release Build、Tests、Windows desktop publish、Windows UI workflow smoke、app bundle verification 与自动同步发布程序步骤全部成功；job 共 10 个主要步骤成功完成。
+- 该 CI 验证了 `defName` 不再污染字段证据，以及源 XML 哈希与解析使用同一字节快照的修复。它仍使用合成安装目录/测试程序集，不是官方 RimWorld Core 或 DLC 扫描。
+- 工作流随后生成 `aca9b61ecc219cf6049a2c0dcd107c8eba0af1de`（`build: sync compiled MechWright app [skip ci]`），仅为自动同步构建产物；源码修复仍对应 `7116a15`。
+- 本轮没有新增字段进入“已确认可写入 XML”；没有取得实际游戏 Build、全 DLC XML / DLL 扫描或游戏加载凭证。真实覆盖率仍未知。
+
+### 下一项实现优先级（延续 MW-01）
+
+1. 为 DLL 候选记录 Assembly-CSharp.dll 的可审计身份（至少 MVID 与文件 SHA-256），并明确这只是程序集身份，不冒充 RimWorld 游戏 Build。
+2. 在获得可靠版本来源前，`game_build` 保持 unknown；不从目录名、应用版本或时间戳推断。
+3. 增加字段报告 CSV / JSON 的序列化专项测试，并将 CLR declaring type 与候选字段逐行关联。
+4. 再将 XML roundtrip 和 game-load 状态分别关联到证据行；两者均不得由 CI 成功自动推导。
