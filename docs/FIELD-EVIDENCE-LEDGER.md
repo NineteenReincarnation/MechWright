@@ -64,3 +64,15 @@ The scanner now preserves per-source identity for observed XML leaf evidence:
 This does not yet populate `game_build`, actual CLR declaring member identity, XML roundtrip result, or game-load result. Those remain unknown rather than inferred. The hash identifies source bytes; it does not prove the game loaded those bytes.
 
 A synthetic-installation regression test now exercises `DefCatalog.ScanFullAsync` through JSON and CSV export, comparing the recorded SHA-256 against the exact source file bytes. It validates the implementation path only; it does not supply official RimWorld sample data or a game-load result.
+
+
+## 2026-12-09 CI acceptance update
+
+- The corrective source commit `7116a154845078ddcb91d39ce8a4c16b418c3bf1` is associated with push workflow Run [#406](https://github.com/NineteenReincarnation/MechWright/actions/runs/48127785452), completed with conclusion **success**.
+- Its Windows build job completed Restore, Release Build, Tests, desktop publish, UI workflow smoke, bundle verification and app sync successfully. This closes the CI follow-up recorded on 2026-12-08.
+- The workflow generated app-artifact sync commit `aca9b61ecc219cf6049a2c0dcd107c8eba0af1de`; it is not a new source implementation.
+- CI validates the synthetic regression suite and application workflow only. It supplies no official RimWorld XML sample, actual game build identity, DLL serialization proof, or in-game load result. No field is promoted to `confirmed_xml_writable` by this run.
+
+## Next provenance step
+
+Record the exact Assembly-CSharp.dll identity separately from the unknown RimWorld game build: MVID plus SHA-256 can identify the inspected metadata artifact, but neither alone proves the product build or XML loader semantics. Keep `game_build` unknown until a reliable installation version source is implemented and tested.
