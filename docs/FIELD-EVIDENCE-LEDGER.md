@@ -76,3 +76,15 @@ A synthetic-installation regression test now exercises `DefCatalog.ScanFullAsync
 ## Next provenance step
 
 Record the exact Assembly-CSharp.dll identity separately from the unknown RimWorld game build: MVID plus SHA-256 can identify the inspected metadata artifact, but neither alone proves the product build or XML loader semantics. Keep `game_build` unknown until a reliable installation version source is implemented and tested.
+
+
+## 2026-12-10 assembly artifact identity
+
+The metadata reader now exposes an optional `AssemblyIdentity` for the exact PE byte snapshot it inspected:
+
+- `file_name`: selected file name (not a product version).
+- `name` and `version`: CLR assembly metadata identity.
+- `module_version_id`: Module MVID from the PE metadata.
+- `sha256`: uppercase SHA-256 of the same bytes passed to `PEReader`.
+
+These fields identify an inspected artifact only. They do not establish the RimWorld game build, prove that the assembly is the one loaded by a running game, or establish XML serialization support. Until a tested installation-version source exists, `game_build` remains unknown. The identity is not yet included in the coverage CSV/JSON export.
