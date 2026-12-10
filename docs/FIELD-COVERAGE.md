@@ -263,3 +263,13 @@
 2. 在获得可靠版本来源前，`game_build` 保持 unknown；不从目录名、应用版本或时间戳推断。
 3. 增加字段报告 CSV / JSON 的序列化专项测试，并将 CLR declaring type 与候选字段逐行关联。
 4. 再将 XML roundtrip 和 game-load 状态分别关联到证据行；两者均不得由 CI 成功自动推导。
+
+
+## 2026-12-10 增量：DLL 元数据制品身份（MW-01）
+
+- `GameAssemblyFieldCatalog` 现在在读取 PE 元数据时同时记录 `AssemblyIdentity`：文件名、程序集元数据名称与版本、Module MVID、文件 SHA-256。
+- 元数据解析与 SHA-256 使用同一份内存字节快照，避免文件在两次读取之间变化造成身份与候选目录不一致。
+- 新增测试断言：程序集身份字段与测试程序集自身元数据及独立 SHA-256 一致；模拟安装扫描返回的身份哈希与复制到 Managed 目录的 Assembly-CSharp.dll 字节一致。
+- 这些值只标识被检查的程序集制品。AssemblyVersion/MVID/SHA-256 **均不等同于 RimWorld 游戏 Build**，也不证明该 DLL 对应当前运行游戏或 XML loader 接受某个字段。
+- 本轮代码已推送 main；CI 尚待本次提交触发并完成。未取得真实官方 Assembly-CSharp.dll，测试使用项目测试程序集；因此没有新增官方 DLL 候选，也没有字段晋级。
+- 下一步：把 AssemblyIdentity 加入确定性 JSON/CSV 报告，并为损坏 PE、重复读取确定性、DLL 内容变化身份变化补充测试；随后才考虑逐字段绑定 XML 样本与 CLR declaring type。
