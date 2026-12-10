@@ -10,6 +10,15 @@ public sealed class GameAssemblyFieldCatalogTests
     public void ReadsFieldsAndEnumsFromPeMetadataWithoutExecutingAnyAssemblyCode()
     {
         var catalog = GameAssemblyFieldCatalog.Read(typeof(FixtureModels.ThingDef).Assembly.Location);
+        var identity = Assert.IsType<GameAssemblyFieldCatalog.AssemblyIdentity>(catalog.Identity);
+        var assemblyPath = typeof(FixtureModels.ThingDef).Assembly.Location;
+        Assert.Equal("MechWright.RimWorld.Tests", identity.Name);
+        Assert.Equal(typeof(FixtureModels.ThingDef).Assembly.GetName().Version, identity.Version);
+        Assert.Equal(typeof(FixtureModels.ThingDef).Module.ModuleVersionId, identity.ModuleVersionId);
+        Assert.Equal(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+            File.ReadAllBytes(assemblyPath))), identity.Sha256);
+        Assert.Equal(Path.GetFileName(assemblyPath), identity.FileName);
+
         var fields = catalog.For("ThingDef");
         Assert.Contains(fields, x => x.Path == "description" && x.Kind == "Text");
         Assert.Contains(fields, x => x.Path == "customFloat" && x.Kind == "Number");
@@ -54,8 +63,14 @@ public sealed class GameAssemblyFieldCatalogTests
                 "<MoveSpeed>4.5</MoveSpeed></statBases></ThingDef></Defs>");
             File.Copy(typeof(FixtureModels.ThingDef).Assembly.Location,
                 Path.Combine(managed, "Assembly-CSharp.dll"));
+            var assemblyPath = Path.Combine(managed, "Assembly-CSharp.dll");
+            var expectedHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+                File.ReadAllBytes(assemblyPath)));
             var scan = await DefCatalog.ScanFullAsync(root);
             Assert.True(scan.IsGameInstallation);
+            Assert.Equal(expectedHash, scan.GameFields.Identity?.Sha256);
+            Assert.Equal(typeof(FixtureModels.ThingDef).Module.ModuleVersionId,
+                scan.GameFields.Identity?.ModuleVersionId);
             Assert.Contains(scan.NativeFields.For("ThingDef"),
                 x => x.Path == "statBases/MoveSpeed");
             Assert.Contains(scan.GameFields.For("ThingDef"),
