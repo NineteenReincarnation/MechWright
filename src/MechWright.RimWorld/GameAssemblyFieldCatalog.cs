@@ -12,6 +12,13 @@ namespace MechWright.RimWorld;
 /// </summary>
 public sealed class GameAssemblyFieldCatalog
 {
+    /// <summary>
+    /// Identifies the exact metadata artifact inspected. This is not a
+    /// RimWorld product build identifier and says nothing about XML loading.
+    /// </summary>
+    public sealed record AssemblyIdentity(
+        string FileName, string Name, Version Version, Guid ModuleVersionId, string Sha256);
+
     public sealed record Field(
         string DefType, string Path, string Kind, string TypeName,
         IReadOnlyList<string> Choices, string DeclaringType)
@@ -20,8 +27,14 @@ public sealed class GameAssemblyFieldCatalog
     }
 
     private readonly IReadOnlyDictionary<string, IReadOnlyList<Field>> _fields;
-    private GameAssemblyFieldCatalog(IReadOnlyDictionary<string, IReadOnlyList<Field>> fields) =>
+    private GameAssemblyFieldCatalog(IReadOnlyDictionary<string, IReadOnlyList<Field>> fields,
+        AssemblyIdentity? identity = null)
+    {
         _fields = fields;
+        Identity = identity;
+    }
+
+    public AssemblyIdentity? Identity { get; }
 
     public static GameAssemblyFieldCatalog Empty { get; } =
         new(new Dictionary<string, IReadOnlyList<Field>>(StringComparer.Ordinal));
@@ -37,14 +50,26 @@ public sealed class GameAssemblyFieldCatalog
         var file = new FileInfo(assemblyPath);
         if (!file.Exists || file.Length is < 1024 or > 160_000_000)
             throw new InvalidDataException("游戏程序集不存在，或其大小不在允许的读取范围。");
-        using var stream = new FileStream(file.FullName, FileMode.Open, FileAccess.Read,
-            FileShare.Read, 65536, FileOptions.SequentialScan);
-        using var pe = new PEReader(stream, PEStreamOptions.LeaveOpen);
+        token.ThrowIfCancellationRequested();
+        // Hash and inspect one immutable byte snapshot so the identity always
+        // describes the exact PE image used to build the candidate catalog.
+        var image = File.ReadAllBytes(file.FullName);
+        var sha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(image));
+        using var stream = new MemoryStream(image, writable: false);
+        using var pe = new PEReader(stream);
         if (!pe.HasMetadata)
             throw new BadImageFormatException("所选文件不是 .NET 程序集。");
         var reader = pe.GetMetadataReader();
         if (!reader.IsAssembly)
-            throw new BadImageFormatException("所选文件不包含程序集元数据。");
+            throw new BadImageFormatException("所选文件不包含程序集元数据.");
+        var assembly = reader.GetAssemblyDefinition();
+        var module = reader.GetModuleDefinition();
+        var identity = new AssemblyIdentity(
+            file.Name,
+            reader.GetString(assembly.Name),
+            assembly.Version,
+            reader.GetGuid(module.Mvid),
+            sha256);
 
         // Only the named game Def types are currently exposed in the normal
         // Inspector. Other types remain available in the advanced XML view.
@@ -73,7 +98,7 @@ public sealed class GameAssemblyFieldCatalog
             Collect(reader, root, defType, "", 0, result, seen, byName, signature, token);
             outputs[defType] = result.OrderBy(x => x.Path, StringComparer.Ordinal).ToArray();
         }
-        return new GameAssemblyFieldCatalog(outputs);
+        return new GameAssemblyFieldCatalog(outputs, identity);
     }
 
     private static void Collect(MetadataReader reader, TypeDefinitionHandle root,
