@@ -31,6 +31,7 @@ public sealed class FieldCoverageReportTests
             Assert.Equal("Units.xml", row.SourceRelativePath);
             Assert.Equal(expectedHash, row.SourceSha256);
 
+            var assemblyIdentity = Assert.IsType<GameAssemblyFieldCatalog.AssemblyIdentity>(scan.GameFields.Identity);
             using var json = JsonDocument.Parse(FieldCoverageReport.GenerateSampleJson(scan));
             var jsonRow = Assert.Single(json.RootElement.GetProperty("Rows").EnumerateArray());
             Assert.Equal("Units.xml", jsonRow.GetProperty("SourceRelativePath").GetString());
