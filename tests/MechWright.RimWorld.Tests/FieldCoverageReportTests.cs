@@ -36,12 +36,22 @@ public sealed class FieldCoverageReportTests
             var jsonRow = Assert.Single(json.RootElement.GetProperty("Rows").EnumerateArray());
             Assert.Equal("Units.xml", jsonRow.GetProperty("SourceRelativePath").GetString());
             Assert.Equal(expectedHash, jsonRow.GetProperty("SourceSha256").GetString());
+            Assert.Null(json.RootElement.GetProperty("GameBuild").GetString());
+            var jsonIdentity = json.RootElement.GetProperty("AssemblyIdentity");
+            Assert.Equal(assemblyIdentity.Name, jsonIdentity.GetProperty("Name").GetString());
+            Assert.Equal(assemblyIdentity.Version.ToString(), jsonIdentity.GetProperty("Version").GetString());
+            Assert.Equal(assemblyIdentity.ModuleVersionId.ToString("D"),
+                jsonIdentity.GetProperty("ModuleVersionId").GetString());
+            Assert.Equal(assemblyIdentity.Sha256, jsonIdentity.GetProperty("Sha256").GetString());
 
             var csv = FieldCoverageReport.GenerateSampleCsv(scan);
-            Assert.StartsWith("def_type,xml_path,package,class_context,source_relative_path,source_sha256,observations,evidence_status\r\n",
+            Assert.StartsWith("def_type,xml_path,package,class_context,source_relative_path,source_sha256,observations,evidence_status,assembly_file_name,assembly_name,assembly_version,assembly_mvid,assembly_sha256\\r\\n",
                 csv, StringComparison.Ordinal);
-            Assert.Contains("\"Units.xml\",\"" + expectedHash + "\"",
+            Assert.Contains("\\"" + assemblyIdentity.FileName + "\\",\\"" +
+                assemblyIdentity.Name + "\\"", csv, StringComparison.Ordinal);
+            Assert.Contains("\\"" + "Units.xml" + "\\",\\"" + expectedHash + "\\"",
                 csv, StringComparison.Ordinal);
+
         }
         finally
         {
