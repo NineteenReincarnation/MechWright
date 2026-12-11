@@ -88,3 +88,12 @@ The metadata reader now exposes an optional `AssemblyIdentity` for the exact PE 
 - `sha256`: uppercase SHA-256 of the same bytes passed to `PEReader`.
 
 These fields identify an inspected artifact only. They do not establish the RimWorld game build, prove that the assembly is the one loaded by a running game, or establish XML serialization support. Until a tested installation-version source exists, `game_build` remains unknown. The identity is not yet included in the coverage CSV/JSON export.
+
+
+## 2026-12-11 assembly identity in evidence exports
+
+- The JSON sample-evidence export now includes an optional `AssemblyIdentity` object containing file name, CLR name, AssemblyVersion, Module MVID, and SHA-256 from the inspected PE snapshot. `GameBuild` is explicitly null; CLR AssemblyVersion is not substituted for the RimWorld product build.
+- The deterministic CSV now repeats those five artifact-identity columns on each XML sample row. Empty values mean the local scan did not produce a readable Assembly-CSharp.dll identity.
+- The Markdown inventory displays the same identity separately from the Core/DLC scan table and states its limits.
+- These are provenance additions only. XML rows remain `sample_only`; DLL candidates remain `dll_only`. No row is promoted to `confirmed_xml_writable`, and this does not establish that the identified assembly was loaded by a running game.
+- A synthetic installation test verifies JSON/CSV identity serialization against the fixture assembly. It is not a test against an official RimWorld binary. CI result must be recorded separately.
