@@ -273,3 +273,11 @@
 - 这些值只标识被检查的程序集制品。AssemblyVersion/MVID/SHA-256 **均不等同于 RimWorld 游戏 Build**，也不证明该 DLL 对应当前运行游戏或 XML loader 接受某个字段。
 - 本轮代码已推送 main；CI 尚待本次提交触发并完成。未取得真实官方 Assembly-CSharp.dll，测试使用项目测试程序集；因此没有新增官方 DLL 候选，也没有字段晋级。
 - 下一步：把 AssemblyIdentity 加入确定性 JSON/CSV 报告，并为损坏 PE、重复读取确定性、DLL 内容变化身份变化补充测试；随后才考虑逐字段绑定 XML 样本与 CLR declaring type。
+
+
+## 2026-12-11 增量：程序集制品身份进入证据导出
+
+- Markdown 清单新增独立的“程序集制品身份”区块；JSON 增加 `AssemblyIdentity` 与明确为 null 的 `GameBuild`；CSV 增加 Assembly 文件名、CLR 名称、AssemblyVersion、MVID、SHA-256 五列。
+- 当扫描没有成功读取 Assembly-CSharp.dll 时，身份字段留空或 null，不以应用版本、文件名或 AssemblyVersion 猜测 RimWorld Build。
+- 本机 XML 样本仍标记“仅在样本出现”；程序集候选仍标记“仅在 DLL 中观察到”。加入身份字段不改变证据等级。
+- 新增合成安装测试断言导出身份与扫描所得 PE 身份一致。尚未取得官方 RimWorld 1.7 安装样本；真实 Build、XML loader 行为和游戏加载仍未验证。
