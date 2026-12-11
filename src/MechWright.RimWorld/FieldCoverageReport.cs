@@ -36,6 +36,23 @@ public static class FieldCoverageReport
             .AppendLine("本报告不代表游戏加载验证，也不计算未经证明的“字段覆盖率”。");
         result.AppendLine();
 
+        result.AppendLine("## 程序集制品身份");
+        result.AppendLine();
+        if (scan.GameFields.Identity is { } identity)
+        {
+            result.AppendLine("| 属性 | 值 |");
+            result.AppendLine("| --- | --- |");
+            result.Append("| 文件 | ").Append(Escape(identity.FileName)).AppendLine(" |");
+            result.Append("| CLR 名称 | ").Append(Escape(identity.Name)).AppendLine(" |");
+            result.Append("| AssemblyVersion | ").Append(Escape(identity.Version.ToString())).AppendLine(" |");
+            result.Append("| Module MVID | ").Append(identity.ModuleVersionId.ToString("D")).AppendLine(" |");
+            result.Append("| SHA-256 | ").Append(identity.Sha256).AppendLine(" |");
+        }
+        else result.AppendLine("未读取到 Assembly-CSharp.dll；程序集身份未知。");
+        result.AppendLine();
+        result.AppendLine("以上仅标识扫描到的 PE 制品；RimWorld 产品 Build、运行时实际加载制品及 XML 序列化规则仍为未知。");
+        result.AppendLine();
+
         result.AppendLine("## 游戏包扫描情况");
         result.AppendLine();
         result.AppendLine("| 包 | Def XML 目录 | 有 defName 的定义数 | 已观察的字段路径（去重） |");
@@ -150,6 +167,17 @@ public static class FieldCoverageReport
             SchemaVersion = 1,
             Scope = "Nonempty XML text leaves; explicit Class context only",
             GameLoadVerified = false,
+            GameBuild = (string?)null,
+            AssemblyIdentity = scan.GameFields.Identity is { } identity
+                ? new
+                {
+                    identity.FileName,
+                    identity.Name,
+                    Version = identity.Version.ToString(),
+                    ModuleVersionId = identity.ModuleVersionId.ToString("D"),
+                    identity.Sha256
+                }
+                : null,
             Packages = scan.Packages.OrderBy(x => x.Name, StringComparer.Ordinal)
                 .Select(x => new { x.Name, x.Present, x.DefinitionCount }).ToArray(),
             WarningCount = scan.Warnings.Count,
@@ -170,7 +198,8 @@ public static class FieldCoverageReport
         // on Windows, Linux, and macOS.
         const string newline = "\r\n";
         var result = new StringBuilder();
-        result.Append("def_type,xml_path,package,class_context,source_relative_path,source_sha256,observations,evidence_status")
+        var identity = scan.GameFields.Identity;
+        result.Append("def_type,xml_path,package,class_context,source_relative_path,source_sha256,observations,evidence_status,assembly_file_name,assembly_name,assembly_version,assembly_mvid,assembly_sha256")
             .Append(newline);
         foreach (var row in scan.NativeFields.EvidenceRows
                      .OrderBy(x => x.DefType, StringComparer.Ordinal)
@@ -187,7 +216,12 @@ public static class FieldCoverageReport
                 .Append(Csv(row.SourceRelativePath)).Append(',')
                 .Append(Csv(row.SourceSha256)).Append(',')
                 .Append(row.Observations.ToString(CultureInfo.InvariantCulture)).Append(',')
-                .Append(Csv("仅在样本出现"))
+                .Append(Csv("仅在样本出现")).Append(',')
+                .Append(Csv(identity?.FileName ?? "")).Append(',')
+                .Append(Csv(identity?.Name ?? "")).Append(',')
+                .Append(Csv(identity?.Version.ToString() ?? "")).Append(',')
+                .Append(Csv(identity?.ModuleVersionId.ToString("D") ?? "")).Append(',')
+                .Append(Csv(identity?.Sha256 ?? ""))
                 .Append(newline);
         }
         return result.ToString();
