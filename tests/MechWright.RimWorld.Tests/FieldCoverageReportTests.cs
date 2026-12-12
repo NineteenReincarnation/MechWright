@@ -15,6 +15,13 @@ public sealed class FieldCoverageReportTests
             Guid.NewGuid().ToString("N"));
         var defs = Path.Combine(root, "Data", "Core", "Defs");
         Directory.CreateDirectory(defs);
+        var managed = Path.Combine(root, "RimWorldWin64_Data", "Managed");
+        Directory.CreateDirectory(managed);
+        // The scanner only populates AssemblyIdentity when the expected
+        // game Managed layout contains Assembly-CSharp.dll. Use this test
+        // assembly as a synthetic PE fixture; it is not official game data.
+        var fixtureAssembly = Path.Combine(managed, "Assembly-CSharp.dll");
+        File.Copy(typeof(FieldCoverageReportTests).Assembly.Location, fixtureAssembly);
         try
         {
             const string xml = "<Defs><ThingDef><defName>MP_EvidenceFixture</defName>" +
