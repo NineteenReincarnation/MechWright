@@ -20,7 +20,10 @@ public sealed class GameAssemblyFieldCatalogTests
         Assert.Equal(Path.GetFileName(assemblyPath), identity.FileName);
 
         var fields = catalog.For("ThingDef");
-        Assert.Contains(fields, x => x.Path == "description" && x.Kind == "Text");
+        Assert.Contains(fields, x => x.Path == "description" && x.Kind == "Text" &&
+            x.DeclaringType.EndsWith(".ThingDef", StringComparison.Ordinal) && !x.IsInherited);
+        Assert.Contains(fields, x => x.Path == "description" && x.Kind == "Text" &&
+            x.DeclaringType.EndsWith(".FakeDef", StringComparison.Ordinal) && x.IsInherited);
         Assert.Contains(fields, x => x.Path == "customFloat" && x.Kind == "Number");
         Assert.Contains(fields, x => x.Path == "race/needsRest" && x.Kind == "Boolean");
         Assert.Contains(fields, x => x.Path == "race/baseBodySize" && x.Kind == "Number");
@@ -120,6 +123,7 @@ namespace MechWright.RimWorld.Tests.FixtureModels
 
     public sealed class ThingDef : FakeDef
     {
+        public new string description = "";
         public static string staticTag = "";
         public float customFloat;
         public RaceProperties race = new();
