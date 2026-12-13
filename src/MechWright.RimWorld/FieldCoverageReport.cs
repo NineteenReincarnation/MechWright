@@ -109,8 +109,8 @@ public static class FieldCoverageReport
 
         result.AppendLine("## 仅从程序集元数据推导的候选字段");
         result.AppendLine();
-        result.AppendLine("| Def 类型 | 字段路径 | 候选类型 | CLR 类型 | XML 样本中出现 |");
-        result.AppendLine("| --- | --- | --- | --- | --- |");
+        result.AppendLine("| Def 类型 | 字段路径 | 候选类型 | CLR 类型 | DeclaringType | 声明关系 | XML 样本中出现 |");
+        result.AppendLine("| --- | --- | --- | --- | --- | --- | --- |");
         var observedKeys = observed.Select(x => (x.DefType, x.Path)).ToHashSet();
         foreach (var type in AssemblyTypes)
             foreach (var f in scan.GameFields.For(type)
@@ -120,6 +120,8 @@ public static class FieldCoverageReport
                     .Append(Escape(f.Path)).Append(" | ")
                     .Append(Escape(f.Kind)).Append(" | ")
                     .Append(Escape(f.TypeName)).Append(" | ")
+                    .Append(Escape(f.DeclaringType)).Append(" | ")
+                    .Append(f.IsInherited ? "继承成员" : "根类型直接声明").Append(" | ")
                     .Append(observedKeys.Contains((type, f.Path)) ? "是" : "否")
                     .AppendLine(" |");
             }
@@ -178,6 +180,21 @@ public static class FieldCoverageReport
                     identity.Sha256
                 }
                 : null,
+            // Keep CLR candidates separate from XML sample rows. A matching
+            // path is not proof that a member is writable through RimWorld XML.
+            DllCandidates = AssemblyTypes.SelectMany(type =>
+                scan.GameFields.For(type).Select(field => new
+                {
+                    DefType = type,
+                    field.Path,
+                    field.Kind,
+                    field.TypeName,
+                    field.DeclaringType,
+                    field.IsInherited,
+                    Evidence = "仅在 DLL 中观察到"
+                })).OrderBy(x => x.DefType, StringComparer.Ordinal)
+                    .ThenBy(x => x.Path, StringComparer.Ordinal)
+                    .ThenBy(x => x.DeclaringType, StringComparer.Ordinal).ToArray(),
             Packages = scan.Packages.OrderBy(x => x.Name, StringComparer.Ordinal)
                 .Select(x => new { x.Name, x.Present, x.DefinitionCount }).ToArray(),
             WarningCount = scan.Warnings.Count,
