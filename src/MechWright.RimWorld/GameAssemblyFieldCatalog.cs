@@ -21,7 +21,7 @@ public sealed class GameAssemblyFieldCatalog
 
     public sealed record Field(
         string DefType, string Path, string Kind, string TypeName,
-        IReadOnlyList<string> Choices, string DeclaringType)
+        IReadOnlyList<string> Choices, string DeclaringType, bool IsInherited)
     {
         public string Name => Path.Split('/')[^1];
     }
@@ -94,9 +94,12 @@ public sealed class GameAssemblyFieldCatalog
         {
             if (!byShortName.TryGetValue(defType, out var root)) continue;
             var result = new List<Field>();
+            // A path may be declared more than once along an inheritance chain
+            // (for example with a hidden/new field). Keep each CLR declaration.
             var seen = new HashSet<string>(StringComparer.Ordinal);
             Collect(reader, root, defType, "", 0, result, seen, byName, signature, token);
-            outputs[defType] = result.OrderBy(x => x.Path, StringComparer.Ordinal).ToArray();
+            outputs[defType] = result.OrderBy(x => x.Path, StringComparer.Ordinal)
+                .ThenBy(x => x.DeclaringType, StringComparer.Ordinal).ToArray();
         }
         return new GameAssemblyFieldCatalog(outputs, identity);
     }
@@ -107,6 +110,9 @@ public sealed class GameAssemblyFieldCatalog
         MetadataTypeNames signatures, CancellationToken token)
     {
         if (depth > 2 || output.Count >= 2400) return;
+        var rootInfo = reader.GetTypeDefinition(root);
+        var rootDeclaring = FullName(reader.GetString(rootInfo.Namespace),
+            reader.GetString(rootInfo.Name));
         var current = root;
         var visited = new HashSet<TypeDefinitionHandle>();
         while (!current.IsNil && visited.Add(current))
@@ -127,7 +133,7 @@ public sealed class GameAssemblyFieldCatalog
                 if (!IsLegalXmlName(fieldName) || fieldName is "defName" or "label" ||
                     fieldName.Contains("k__BackingField", StringComparison.Ordinal)) continue;
                 var path = prefix + fieldName;
-                if (!seen.Add(path)) continue;
+                if (!seen.Add(declaring + "|" + path)) continue;
                 string typeName;
                 try { typeName = field.DecodeSignature(signatures, null); }
                 catch (BadImageFormatException) { continue; }
@@ -135,7 +141,8 @@ public sealed class GameAssemblyFieldCatalog
                 if (kind != null)
                 {
                     output.Add(new Field(defType, path, kind, typeName,
-                        choices, declaring));
+                        choices, declaring, !string.Equals(declaring, rootDeclaring,
+                        StringComparison.Ordinal)));
                     continue;
                 }
                 // Explicitly recognize only known simple object branches.
