@@ -281,3 +281,12 @@
 - 当扫描没有成功读取 Assembly-CSharp.dll 时，身份字段留空或 null，不以应用版本、文件名或 AssemblyVersion 猜测 RimWorld Build。
 - 本机 XML 样本仍标记“仅在样本出现”；程序集候选仍标记“仅在 DLL 中观察到”。加入身份字段不改变证据等级。
 - 新增合成安装测试断言导出身份与扫描所得 PE 身份一致。尚未取得官方 RimWorld 1.7 安装样本；真实 Build、XML loader 行为和游戏加载仍未验证。
+
+## 2026-12-13 增量：CLR 继承成员不再按路径吞并
+
+- `GameAssemblyFieldCatalog.Field` 增加 `IsInherited`；字段候选保留 `DeclaringType`，并明确标识相对 Def 根 CLR 类型是直接声明还是从基类继承。
+- 元数据遍历的去重键由 XML 路径改为 `(DeclaringType, Path)`。同一继承链上隐藏/同名字段不再因路径相同而静默丢失；输出按路径、声明类型稳定排序。
+- Markdown 候选表新增 `DeclaringType` 与声明关系列；机器可读 JSON 增加独立 `DllCandidates` 数组。DLL 候选仍与 XML 样本 `Rows` 分离，状态固定为“仅在 DLL 中观察到”，即使路径碰巧匹配也不晋级。
+- 合成测试模型增加与基类同名的隐藏字段，断言根类与基类两条声明都存在且继承标记正确。该测试使用测试程序集，不代表官方 RimWorld DLL。
+- 上一提交 `a3d661d38f7bfca063d698a3c7a3aa80c5abb982` 的 Run [#419](https://github.com/NineteenReincarnation/MechWright/actions/runs/49011169070) 已完成，Restore、Build、Tests、Windows Publish、UI Smoke、Bundle Verification 与 app sync 全部成功。
+- 本增量尚未完成新提交 CI；本轮无官方游戏字段晋级，游戏 Build、完整 CLR 泛型/嵌套类型、XML loader 对应关系和实际游戏加载仍未验证。
