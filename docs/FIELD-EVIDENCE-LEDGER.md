@@ -97,3 +97,9 @@ These fields identify an inspected artifact only. They do not establish the RimW
 - The Markdown inventory displays the same identity separately from the Core/DLC scan table and states its limits.
 - These are provenance additions only. XML rows remain `sample_only`; DLL candidates remain `dll_only`. No row is promoted to `confirmed_xml_writable`, and this does not establish that the identified assembly was loaded by a running game.
 - A synthetic installation test verifies JSON/CSV identity serialization against the fixture assembly. It is not a test against an official RimWorld binary. CI result must be recorded separately.
+
+## 2026-12-13 inherited CLR member provenance
+
+The metadata catalog previously deduplicated candidates by `(DefType, XML path)`. That could discard a base-class declaration when a derived type hid a field with the same path. Candidate identity is now `(DefType, DeclaringType, XML path)`, and each candidate carries `is_inherited` relative to the scanned root Def CLR type. Markdown exposes the declaring type and declaration relation; JSON exposes a separate `DllCandidates` array. XML sample rows remain independent and `sample_only`; CLR candidates remain `dll_only` even when their paths match an XML observation. A synthetic test assembly covers a hidden field in a derived type and its base. This does not validate RimWorld serialization, the official game DLL, or in-game loading.
+
+The preceding fixture correction at `a3d661d38f7bfca063d698a3c7a3aa80c5abb982` passed push workflow [#419](https://github.com/NineteenReincarnation/MechWright/actions/runs/49011169070), including tests and Windows UI smoke. The current inheritance-provenance changes require their own CI result.
