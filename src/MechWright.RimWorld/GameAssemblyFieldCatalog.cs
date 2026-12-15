@@ -94,10 +94,16 @@ public sealed class GameAssemblyFieldCatalog
         {
             if (!byShortName.TryGetValue(defType, out var root)) continue;
             var result = new List<Field>();
+            // Keep inheritance relative to the original Def root even when
+            // recursively inspecting an explicitly supported nested object.
+            var rootInfo = reader.GetTypeDefinition(root);
+            var rootDeclaring = FullName(reader.GetString(rootInfo.Namespace),
+                reader.GetString(rootInfo.Name));
             // A path may be declared more than once along an inheritance chain
             // (for example with a hidden/new field). Keep each CLR declaration.
             var seen = new HashSet<string>(StringComparer.Ordinal);
-            Collect(reader, root, defType, "", 0, result, seen, byName, signature, token);
+            Collect(reader, root, defType, rootDeclaring, "", 0, result, seen,
+                byName, signature, token);
             outputs[defType] = result.OrderBy(x => x.Path, StringComparer.Ordinal)
                 .ThenBy(x => x.DeclaringType, StringComparer.Ordinal).ToArray();
         }
@@ -105,14 +111,11 @@ public sealed class GameAssemblyFieldCatalog
     }
 
     private static void Collect(MetadataReader reader, TypeDefinitionHandle root,
-        string defType, string prefix, int depth, List<Field> output,
+        string defType, string scannedRootDeclaring, string prefix, int depth, List<Field> output,
         HashSet<string> seen, Dictionary<string, TypeDefinitionHandle> types,
         MetadataTypeNames signatures, CancellationToken token)
     {
         if (depth > 2 || output.Count >= 2400) return;
-        var rootInfo = reader.GetTypeDefinition(root);
-        var rootDeclaring = FullName(reader.GetString(rootInfo.Namespace),
-            reader.GetString(rootInfo.Name));
         var current = root;
         var visited = new HashSet<TypeDefinitionHandle>();
         while (!current.IsNil && visited.Add(current))
@@ -141,7 +144,7 @@ public sealed class GameAssemblyFieldCatalog
                 if (kind != null)
                 {
                     output.Add(new Field(defType, path, kind, typeName,
-                        choices, declaring, !string.Equals(declaring, rootDeclaring,
+                        choices, declaring, !string.Equals(declaring, scannedRootDeclaring,
                         StringComparison.Ordinal)));
                     continue;
                 }
@@ -150,8 +153,8 @@ public sealed class GameAssemblyFieldCatalog
                 // never flattened into guessed scalar XML paths.
                 if (depth != 0 || fieldName is not ("race" or "graphicData")) continue;
                 if (!types.TryGetValue(typeName, out var nested)) continue;
-                Collect(reader, nested, defType, path + "/", depth + 1,
-                    output, seen, types, signatures, token);
+                Collect(reader, nested, defType, scannedRootDeclaring,
+                    path + "/", depth + 1, output, seen, types, signatures, token);
             }
             current = ResolveBase(reader, info.BaseType, types);
         }
