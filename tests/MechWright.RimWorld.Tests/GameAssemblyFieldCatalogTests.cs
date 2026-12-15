@@ -27,6 +27,10 @@ public sealed class GameAssemblyFieldCatalogTests
         Assert.Contains(fields, x => x.Path == "customFloat" && x.Kind == "Number");
         Assert.Contains(fields, x => x.Path == "race/needsRest" && x.Kind == "Boolean");
         Assert.Contains(fields, x => x.Path == "race/baseBodySize" && x.Kind == "Number");
+        var inheritedRaceField = Assert.Single(fields.Where(x =>
+            x.Path == "race/inheritedRaceField"));
+        Assert.Equal("InheritedRaceProperties", inheritedRaceField.DeclaringType.Split('.').Last());
+        Assert.True(inheritedRaceField.IsInherited);
         var weight = Assert.Single(fields.Where(x => x.Path == "race/mechWeightClass"));
         Assert.Equal("Enum", weight.Kind);
         Assert.Contains("Heavy", weight.Choices);
@@ -113,7 +117,12 @@ namespace MechWright.RimWorld.Tests.FixtureModels
 
     public enum WeightClass { Light, Medium, Heavy }
 
-    public sealed class RaceProperties
+    public class InheritedRaceProperties
+    {
+        public float inheritedRaceField;
+    }
+
+    public sealed class RaceProperties : InheritedRaceProperties
     {
         public float baseBodySize;
         public bool needsRest;
