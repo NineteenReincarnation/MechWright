@@ -290,3 +290,20 @@
 - 合成测试模型增加与基类同名的隐藏字段，断言根类与基类两条声明都存在且继承标记正确。该测试使用测试程序集，不代表官方 RimWorld DLL。
 - 上一提交 `a3d661d38f7bfca063d698a3c7a3aa80c5abb982` 的 Run [#419](https://github.com/NineteenReincarnation/MechWright/actions/runs/49011169070) 已完成，Restore、Build、Tests、Windows Publish、UI Smoke、Bundle Verification 与 app sync 全部成功。
 - 本增量尚未完成新提交 CI；本轮无官方游戏字段晋级，游戏 Build、完整 CLR 泛型/嵌套类型、XML loader 对应关系和实际游戏加载仍未验证。
+
+
+## 2026-12-16 增量：嵌套 CLR 继承验收与目录边界复核
+
+- 上一轮 `GameAssemblyFieldCatalog` 的嵌套继承修正已由 push Run [#426](https://github.com/NineteenReincarnation/MechWright/actions/runs/49608493586) 验收：Windows Restore、Release Build、Tests、Desktop Publish、UI Smoke、Bundle Verification 与 app sync 均成功。
+- 当前元数据目录只枚举**公开实例字段**；静态、字面量、特殊名称及非公开字段被过滤。它没有枚举 CLR PropertyDefinition，因此 getter/setter 属性不在候选目录中。不得把“未出现”解释为 XML 不支持。
+- 当前字段分类仅接受布尔、数值、整数、字符串和可解析枚举。未知对象、集合、数组和多态引用不会被展开成猜测路径；例如 `RaceProperties.tools` 不进入简单字段目录。这是保守过滤，不是这些 XML 结构不合法的结论。
+- `MetadataTypeNames.GetArrayType` 当前将数组签名格式化为 `T[]`，未保留 `ArrayShape.Rank`；SZArray 与一般数组也采用相同显示形式。由于数组当前不通过简单标量分类，这不会生成数组编辑项，但意味着签名展示器尚不能作为完整 CLR 签名审计依据。
+- 泛型实例签名会格式化类型参数，但当前目录没有递归解释集合元素类型、泛型约束或多态成员。`Class` 到 CLR 类型的对应仍需在实际安装样本与 loader 行为下单独验证。
+- 本轮仅更新审计记录，没有增加字段支持声明，也没有获得官方 RimWorld 1.7 安装数据。字段总量和覆盖率继续标为未知。
+
+### 下一步（按证据缺口排序）
+
+1. 增加独立的 CLR 成员目录记录：Field 与 Property 分开，Property 同时记录 getter/setter 可见性；两者初始状态均为 `dll_only`。
+2. 修正签名格式保留数组秩，并为 SZArray、多维数组、泛型实例、嵌套类型建立纯元数据测试。
+3. 为数组/集合/对象候选只记录元素或成员类型，不自动生成 XML 编辑路径；等到 XML 样本与 Class 上下文吻合后再提供专用控件。
+4. 使用用户合法安装的 Core 与各 DLC 扫描，按 Package / DefType / XML Path / ClassContext 输出独立观察统计；不能把当前仓库合成测试当作官方数据。
