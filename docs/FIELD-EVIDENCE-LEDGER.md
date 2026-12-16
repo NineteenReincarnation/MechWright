@@ -103,3 +103,20 @@ These fields identify an inspected artifact only. They do not establish the RimW
 The metadata catalog previously deduplicated candidates by `(DefType, XML path)`. That could discard a base-class declaration when a derived type hid a field with the same path. Candidate identity is now `(DefType, DeclaringType, XML path)`, and each candidate carries `is_inherited` relative to the scanned root Def CLR type. Markdown exposes the declaring type and declaration relation; JSON exposes a separate `DllCandidates` array. XML sample rows remain independent and `sample_only`; CLR candidates remain `dll_only` even when their paths match an XML observation. A synthetic test assembly covers a hidden field in a derived type and its base. This does not validate RimWorld serialization, the official game DLL, or in-game loading.
 
 The preceding fixture correction at `a3d661d38f7bfca063d698a3c7a3aa80c5abb982` passed push workflow [#419](https://github.com/NineteenReincarnation/MechWright/actions/runs/49011169070), including tests and Windows UI smoke. The current inheritance-provenance changes require their own CI result.
+
+
+## 2026-12-16 nested inheritance CI and metadata limits
+
+- The nested CLR inheritance correction is accepted by push workflow [#426](https://github.com/NineteenReincarnation/MechWright/actions/runs/49608493586), commit `7174f1b`. Restore, Release Build, Tests, Windows desktop publish, UI smoke, bundle verification, and app sync all completed successfully.
+- The current metadata catalog enumerates public instance fields only. It does not enumerate CLR `PropertyDefinition` rows or associate getter/setter methods. Therefore the absence of a property from `DllCandidates` is not evidence that XML cannot address it.
+- Candidate classification currently admits primitive scalar types and enums. Unknown object types, arrays, collections, and polymorphic members are not recursively flattened. This is an intentional safety boundary, not a claim that those XML structures are unsupported.
+- `MetadataTypeNames.GetArrayType` currently renders all array shapes as `T[]` and drops `ArrayShape.Rank`; `GetSZArrayType` uses the same notation. Arrays are currently excluded from the scalar candidate set, but the signature renderer is not yet a complete CLR signature representation.
+- Generic instantiations are rendered textually, but element-type traversal, generic constraints, nested type identity, and XML `Class` binding are not yet a validated schema. Keep these observations in `dll_only` or `unverified` as appropriate.
+- No official RimWorld 1.7 Core/DLC installation was scanned in this run. No new field was promoted to `confirmed_xml_writable`; total field coverage remains unknown.
+
+### Next implementation slice
+
+1. Add a separate CLR member inventory for fields and properties; record property getter/setter visibility without treating either as XML serialization proof.
+2. Preserve array rank and distinguish SZArray from general arrays in the metadata signature formatter, with synthetic metadata tests for rank-1, rank-2, generic and nested signatures.
+3. Keep collection/object candidates non-editable until a source XML sample and runtime `Class` context establish a safe specialized editor contract.
+4. Export observed Core/DLC evidence keyed by package, Def type, path and class context from a user-provided lawful installation; never infer official coverage from synthetic fixtures.
