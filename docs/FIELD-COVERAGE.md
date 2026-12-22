@@ -307,3 +307,11 @@
 2. 修正签名格式保留数组秩，并为 SZArray、多维数组、泛型实例、嵌套类型建立纯元数据测试。
 3. 为数组/集合/对象候选只记录元素或成员类型，不自动生成 XML 编辑路径；等到 XML 样本与 Class 上下文吻合后再提供专用控件。
 4. 使用用户合法安装的 Core 与各 DLC 扫描，按 Package / DefType / XML Path / ClassContext 输出独立观察统计；不能把当前仓库合成测试当作官方数据。
+
+
+## 2026-12-22 increment: CLR property metadata and array signature fidelity
+
+- Added a separate CLR Property inventory. It records declaring type, inherited status, getter/setter existence, and each accessor's public-instance visibility. This is DLL metadata only; it is not merged into XML sample rows or ordinary scalar Inspector candidates.
+- Added exact array-shape formatting: SZArray `T[]`, non-vector rank-one `T[*]`, rank-two `T[,]`, rank-three `T[,,]`. General MDArray formatting now retains `ArrayShape.Rank`.
+- Synthetic tests cover public get/set, getter-only, private setter, inherited property, array ranks 1–3 and invalid shape arguments. These tests do not inspect official RimWorld binaries.
+- No new `confirmed_xml_writable` field. Official Core/DLC installation evidence and game-load verification remain unavailable; full coverage remains unknown.

@@ -26,6 +26,16 @@ public sealed class GameAssemblyFieldCatalogTests
             x.DeclaringType.EndsWith(".FakeDef", StringComparison.Ordinal) && x.IsInherited);
         Assert.Contains(fields, x => x.Path == "customFloat" && x.Kind == "Number");
         Assert.Contains(fields, x => x.Path == "race/needsRest" && x.Kind == "Boolean");
+        var properties = catalog.PropertiesFor("ThingDef");
+        Assert.Contains(properties, x => x.Path == "PublicValue" && x.HasGetter &&
+            x.GetterIsPublic && x.HasSetter && x.SetterIsPublic && !x.IsInherited);
+        Assert.Contains(properties, x => x.Path == "ReadOnlyValue" && x.HasGetter &&
+            x.GetterIsPublic && !x.HasSetter && !x.SetterIsPublic);
+        Assert.Contains(properties, x => x.Path == "PrivateSetValue" && x.HasGetter &&
+            x.GetterIsPublic && x.HasSetter && !x.SetterIsPublic);
+        Assert.Contains(properties, x => x.Path == "InheritedValue" && x.IsInherited &&
+            x.DeclaringType.EndsWith(".FakeDef", StringComparison.Ordinal));
+        Assert.Equal(4, properties.Count);
         Assert.Contains(fields, x => x.Path == "race/baseBodySize" && x.Kind == "Number");
         var inheritedRaceField = Assert.Single(fields.Where(x =>
             x.Path == "race/inheritedRaceField"));
@@ -39,6 +49,27 @@ public sealed class GameAssemblyFieldCatalogTests
         Assert.DoesNotContain(fields, x => x.Path == "tools");
         Assert.Contains(catalog.For("PawnKindDef"), x =>
             x.Path == "combatPower" && x.Kind == "Number");
+    }
+
+    [Theory]
+    [InlineData("T", 1, true, "T[]")]
+    [InlineData("T", 1, false, "T[*]")]
+    [InlineData("T", 2, false, "T[,]")]
+    [InlineData("T", 3, false, "T[,,]")]
+    public void FormatsArraySignaturesWithoutLosingShape(
+        string elementType, int rank, bool isSzArray, string expected)
+    {
+        Assert.Equal(expected,
+            GameAssemblyFieldCatalog.FormatArrayTypeName(elementType, rank, isSzArray));
+    }
+
+    [Fact]
+    public void RejectsInvalidArrayRanks()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            GameAssemblyFieldCatalog.FormatArrayTypeName("T", 0, false));
+        Assert.Throws<ArgumentException>(() =>
+            GameAssemblyFieldCatalog.FormatArrayTypeName("T", 2, true));
     }
 
     [Fact]
@@ -112,6 +143,7 @@ namespace MechWright.RimWorld.Tests.FixtureModels
     {
         public string description = "";
         public string defName = "";
+        public string InheritedValue { get; set; } = "";
         private float privateField;
     }
 
@@ -137,6 +169,9 @@ namespace MechWright.RimWorld.Tests.FixtureModels
         public float customFloat;
         public RaceProperties race = new();
         public string label = "";
+        public float PublicValue { get; set; }
+        public float ReadOnlyValue => 1f;
+        public float PrivateSetValue { get; private set; }
     }
 
     public sealed class PawnKindDef : FakeDef

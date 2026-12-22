@@ -26,23 +26,54 @@ public sealed class GameAssemblyFieldCatalog
         public string Name => Path.Split('/')[^1];
     }
 
+    /// <summary>
+    /// CLR property metadata only. Accessor visibility is recorded separately;
+    /// neither a public setter nor a property declaration proves XML writability.
+    /// </summary>
+    public sealed record Property(
+        string DefType, string Path, string TypeName, string DeclaringType,
+        bool IsInherited, bool HasGetter, bool GetterIsPublic,
+        bool HasSetter, bool SetterIsPublic);
+
     private readonly IReadOnlyDictionary<string, IReadOnlyList<Field>> _fields;
-    private GameAssemblyFieldCatalog(IReadOnlyDictionary<string, IReadOnlyList<Field>> fields,
+    private readonly IReadOnlyDictionary<string, IReadOnlyList<Property>> _properties;
+    private GameAssemblyFieldCatalog(
+        IReadOnlyDictionary<string, IReadOnlyList<Field>> fields,
+        IReadOnlyDictionary<string, IReadOnlyList<Property>> properties,
         AssemblyIdentity? identity = null)
     {
         _fields = fields;
+        _properties = properties;
         Identity = identity;
     }
 
     public AssemblyIdentity? Identity { get; }
 
     public static GameAssemblyFieldCatalog Empty { get; } =
-        new(new Dictionary<string, IReadOnlyList<Field>>(StringComparer.Ordinal));
+        new(new Dictionary<string, IReadOnlyList<Field>>(StringComparer.Ordinal),
+            new Dictionary<string, IReadOnlyList<Property>>(StringComparer.Ordinal));
 
     public IReadOnlyList<Field> For(string defType) =>
         _fields.GetValueOrDefault(defType) ?? [];
 
+    public IReadOnlyList<Property> PropertiesFor(string defType) =>
+        _properties.GetValueOrDefault(defType) ?? [];
+
     public int Count => _fields.Values.Sum(x => x.Count);
+    public int PropertyCount => _properties.Values.Sum(x => x.Count);
+
+    /// <summary>Formats an ECMA-335 array signature without conflating SZArray and MDArray.</summary>
+    public static string FormatArrayTypeName(string elementType, int rank, bool isSzArray)
+    {
+        ArgumentNullException.ThrowIfNull(elementType);
+        if (rank is < 1 or > 32) throw new ArgumentOutOfRangeException(nameof(rank));
+        if (isSzArray)
+        {
+            if (rank != 1) throw new ArgumentException("SZArray must have rank one.", nameof(rank));
+            return elementType + "[]";
+        }
+        return elementType + (rank == 1 ? "[*]" : "[" + new string(',', rank - 1) + "]");
+    }
 
     public static GameAssemblyFieldCatalog Read(string assemblyPath,
         CancellationToken token = default)
@@ -90,10 +121,12 @@ public sealed class GameAssemblyFieldCatalog
         }
         var signature = new MetadataTypeNames();
         var outputs = new Dictionary<string, IReadOnlyList<Field>>(StringComparer.Ordinal);
+        var propertyOutputs = new Dictionary<string, IReadOnlyList<Property>>(StringComparer.Ordinal);
         foreach (var defType in known)
         {
             if (!byShortName.TryGetValue(defType, out var root)) continue;
             var result = new List<Field>();
+            var propertyResult = new List<Property>();
             // Keep inheritance relative to the original Def root even when
             // recursively inspecting an explicitly supported nested object.
             var rootInfo = reader.GetTypeDefinition(root);
@@ -104,10 +137,15 @@ public sealed class GameAssemblyFieldCatalog
             var seen = new HashSet<string>(StringComparer.Ordinal);
             Collect(reader, root, defType, rootDeclaring, "", 0, result, seen,
                 byName, signature, token);
+            CollectProperties(reader, root, defType, rootDeclaring, propertyResult,
+                new HashSet<string>(StringComparer.Ordinal), signature, token);
             outputs[defType] = result.OrderBy(x => x.Path, StringComparer.Ordinal)
                 .ThenBy(x => x.DeclaringType, StringComparer.Ordinal).ToArray();
+            propertyOutputs[defType] = propertyResult
+                .OrderBy(x => x.Path, StringComparer.Ordinal)
+                .ThenBy(x => x.DeclaringType, StringComparer.Ordinal).ToArray();
         }
-        return new GameAssemblyFieldCatalog(outputs, identity);
+        return new GameAssemblyFieldCatalog(outputs, propertyOutputs, identity);
     }
 
     private static void Collect(MetadataReader reader, TypeDefinitionHandle root,
@@ -158,6 +196,52 @@ public sealed class GameAssemblyFieldCatalog
             }
             current = ResolveBase(reader, info.BaseType, types);
         }
+    }
+
+    private static void CollectProperties(MetadataReader reader, TypeDefinitionHandle root,
+        string defType, string scannedRootDeclaring, List<Property> output,
+        HashSet<string> seen, MetadataTypeNames signatures, CancellationToken token)
+    {
+        var current = root;
+        var visited = new HashSet<TypeDefinitionHandle>();
+        while (!current.IsNil && visited.Add(current) && output.Count < 2400)
+        {
+            token.ThrowIfCancellationRequested();
+            var info = reader.GetTypeDefinition(current);
+            var declaring = FullName(reader.GetString(info.Namespace), reader.GetString(info.Name));
+            foreach (var handle in info.GetProperties())
+            {
+                if (output.Count >= 2400) break;
+                var property = reader.GetPropertyDefinition(handle);
+                var name = reader.GetString(property.Name);
+                if (!IsLegalXmlName(name) || name is "defName" or "label") continue;
+                var path = name;
+                if (!seen.Add(declaring + "|" + path)) continue;
+
+                string typeName;
+                try { typeName = property.DecodeSignature(signatures, null).ReturnType; }
+                catch (BadImageFormatException) { continue; }
+
+                var accessors = property.GetAccessors();
+                var hasGetter = !accessors.Getter.IsNil;
+                var hasSetter = !accessors.Setter.IsNil;
+                var getterPublic = hasGetter && IsPublicInstanceMethod(reader, accessors.Getter);
+                var setterPublic = hasSetter && IsPublicInstanceMethod(reader, accessors.Setter);
+                output.Add(new Property(defType, path, typeName, declaring,
+                    !string.Equals(declaring, scannedRootDeclaring, StringComparison.Ordinal),
+                    hasGetter, getterPublic, hasSetter, setterPublic));
+            }
+            current = ResolveBase(reader, info.BaseType,
+                // Cross-module base references are intentionally not guessed.
+                new Dictionary<string, TypeDefinitionHandle>(StringComparer.Ordinal));
+        }
+    }
+
+    private static bool IsPublicInstanceMethod(MetadataReader reader, MethodDefinitionHandle handle)
+    {
+        var method = reader.GetMethodDefinition(handle);
+        return (method.Attributes & MethodAttributes.MemberAccessMask) == MethodAttributes.Public &&
+            (method.Attributes & MethodAttributes.Static) == 0;
     }
 
     private static TypeDefinitionHandle ResolveBase(MetadataReader reader,
@@ -229,7 +313,8 @@ public sealed class GameAssemblyFieldCatalog
 
     private sealed class MetadataTypeNames : ISignatureTypeProvider<string, object?>
     {
-        public string GetArrayType(string type, ArrayShape shape) => type + "[]";
+        public string GetArrayType(string type, ArrayShape shape) =>
+            FormatArrayTypeName(type, shape.Rank, isSzArray: false);
         public string GetByReferenceType(string type) => type + "&";
         public string GetFunctionPointerType(MethodSignature<string> signature) => "function*";
         public string GetGenericInstantiation(string genericType,
@@ -258,7 +343,8 @@ public sealed class GameAssemblyFieldCatalog
             PrimitiveTypeCode.Object => "System.Object",
             _ => type.ToString()
         };
-        public string GetSZArrayType(string type) => type + "[]";
+        public string GetSZArrayType(string type) =>
+            FormatArrayTypeName(type, 1, isSzArray: true);
         public string GetTypeFromDefinition(MetadataReader reader,
             TypeDefinitionHandle handle, byte rawKind)
         {

@@ -120,3 +120,10 @@ The preceding fixture correction at `a3d661d38f7bfca063d698a3c7a3aa80c5abb982` p
 2. Preserve array rank and distinguish SZArray from general arrays in the metadata signature formatter, with synthetic metadata tests for rank-1, rank-2, generic and nested signatures.
 3. Keep collection/object candidates non-editable until a source XML sample and runtime `Class` context establish a safe specialized editor contract.
 4. Export observed Core/DLC evidence keyed by package, Def type, path and class context from a user-provided lawful installation; never infer official coverage from synthetic fixtures.
+
+
+## 2026-12-22 CLR property inventory and array signature update
+
+The metadata catalog now exposes a separate Property inventory. Each record contains Def type, property path, decoded CLR type name, declaring type, inherited status relative to the scanned Def root, getter/setter presence, and each accessor's public-instance visibility. Accessor visibility is not XML serialization proof. Property records remain separate from Field candidates and sample evidence.
+
+Array signature formatting now distinguishes SZArray `T[]`, non-vector rank-one array `T[*]`, rank-two array `T[,]`, and rank-three array `T[,,]`; general array signatures preserve `ArrayShape.Rank`. Synthetic tests exercise these shapes and property accessor cases. No official RimWorld assembly or Core/DLC XML was available, so no evidence status is promoted and no field becomes confirmed XML-writable.
