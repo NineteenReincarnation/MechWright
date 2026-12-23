@@ -315,3 +315,12 @@
 - Added exact array-shape formatting: SZArray `T[]`, non-vector rank-one `T[*]`, rank-two `T[,]`, rank-three `T[,,]`. General MDArray formatting now retains `ArrayShape.Rank`.
 - Synthetic tests cover public get/set, getter-only, private setter, inherited property, array ranks 1–3 and invalid shape arguments. These tests do not inspect official RimWorld binaries.
 - No new `confirmed_xml_writable` field. Official Core/DLC installation evidence and game-load verification remain unavailable; full coverage remains unknown.
+
+## 2026-12-23 increment: CLR Property candidates in evidence reports
+
+- Markdown now reports CLR Property candidates separately from XML sample paths and CLR Field candidates. The table includes decoded property type, declaring type, inherited status, and Getter/Setter existence plus public-instance visibility.
+- JSON now emits a separate `DllPropertyCandidates` array. It does not merge properties into `Rows` or `DllCandidates`; each property remains `仅在 DLL 中观察到`.
+- Per-Def-type statistics now show XML observed paths, CLR Field candidates, and CLR Property candidates as three separate counts.
+- Added a synthetic report test asserting that a public get/set property appears in `DllPropertyCandidates`, does not appear in `DllCandidates`, and is visible in Markdown. The test uses the test assembly copied into a synthetic installation layout; it is not official game evidence.
+- The source commit `bb48a16` passed push workflow Run [#433](https://github.com/NineteenReincarnation/MechWright/actions/runs/51136936683). The report/test additions in this increment require their own CI run.
+- No field was promoted to `confirmed_xml_writable`. No official RimWorld 1.7 Core/DLC scan or loader-backed Property write test was available. Full coverage remains unknown.
