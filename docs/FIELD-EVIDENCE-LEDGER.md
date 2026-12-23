@@ -127,3 +127,12 @@ The preceding fixture correction at `a3d661d38f7bfca063d698a3c7a3aa80c5abb982` p
 The metadata catalog now exposes a separate Property inventory. Each record contains Def type, property path, decoded CLR type name, declaring type, inherited status relative to the scanned Def root, getter/setter presence, and each accessor's public-instance visibility. Accessor visibility is not XML serialization proof. Property records remain separate from Field candidates and sample evidence.
 
 Array signature formatting now distinguishes SZArray `T[]`, non-vector rank-one array `T[*]`, rank-two array `T[,]`, and rank-three array `T[,,]`; general array signatures preserve `ArrayShape.Rank`. Synthetic tests exercise these shapes and property accessor cases. No official RimWorld assembly or Core/DLC XML was available, so no evidence status is promoted and no field becomes confirmed XML-writable.
+
+## 2026-12-23 CLR Property evidence export
+
+- Markdown report: a dedicated CLR Property candidate section, with `DeclaringType`, inherited relation, Getter/Setter presence, and each accessor's public-instance visibility.
+- JSON report: `DllPropertyCandidates` is independent of XML `Rows` and CLR `DllCandidates`. The evidence label remains `仅在 DLL 中观察到`.
+- Type summary: XML observed paths, CLR Field candidates, and CLR Property candidates are counted separately.
+- A synthetic report test checks that `ThingDef.PublicValue` is emitted as a DLL-only property, is not mixed into field candidates, and appears in Markdown. It does not prove XML property deserialization.
+- `bb48a16` Property/array metadata implementation passed push workflow Run [#433](https://github.com/NineteenReincarnation/MechWright/actions/runs/51136936683). This report/export follow-up requires its own CI acceptance.
+- No official game binary or Core/DLC XML was scanned here. No property or field was promoted to `confirmed_xml_writable`.
