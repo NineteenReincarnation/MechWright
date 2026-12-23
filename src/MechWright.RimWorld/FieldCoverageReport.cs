@@ -73,16 +73,18 @@ public static class FieldCoverageReport
 
         result.AppendLine("## 类型统计（独立证据来源）");
         result.AppendLine();
-        result.AppendLine("| Def 类型 | XML 已观察路径 | CLR 字段候选 |");
-        result.AppendLine("| --- | ---: | ---: |");
+        result.AppendLine("| Def 类型 | XML 已观察路径 | CLR 字段候选 | CLR 属性候选 |");
+        result.AppendLine("| --- | ---: | ---: | ---: |");
         foreach (var type in types)
         {
             var count = observed.Count(x => x.DefType == type);
             var metadataCount = scan.GameFields.For(type).Count;
-            if (count == 0 && metadataCount == 0) continue;
+            var propertyCount = scan.GameFields.PropertiesFor(type).Count;
+            if (count == 0 && metadataCount == 0 && propertyCount == 0) continue;
             result.Append("| ").Append(Escape(type)).Append(" | ")
                 .Append(count.ToString(CultureInfo.InvariantCulture)).Append(" | ")
-                .Append(metadataCount.ToString(CultureInfo.InvariantCulture))
+                .Append(metadataCount.ToString(CultureInfo.InvariantCulture)).Append(" | ")
+                .Append(propertyCount.ToString(CultureInfo.InvariantCulture))
                 .AppendLine(" |");
         }
         result.AppendLine();
@@ -114,7 +116,8 @@ public static class FieldCoverageReport
         var observedKeys = observed.Select(x => (x.DefType, x.Path)).ToHashSet();
         foreach (var type in AssemblyTypes)
             foreach (var f in scan.GameFields.For(type)
-                         .OrderBy(x => x.Path, StringComparer.Ordinal))
+                         .OrderBy(x => x.Path, StringComparer.Ordinal)
+                         .ThenBy(x => x.DeclaringType, StringComparer.Ordinal))
             {
                 result.Append("| ").Append(Escape(type)).Append(" | ")
                     .Append(Escape(f.Path)).Append(" | ")
@@ -127,12 +130,33 @@ public static class FieldCoverageReport
             }
         result.AppendLine();
 
+        result.AppendLine("## 仅从程序集元数据推导的 CLR 属性");
+        result.AppendLine();
+        result.AppendLine("> 以下均为 DLL 元数据候选；Getter / Setter 可见性不证明 RimWorld XML Loader 会写入该属性。");
+        result.AppendLine();
+        result.AppendLine("| Def 类型 | 属性路径 | CLR 类型 | DeclaringType | 声明关系 | Getter | Setter |");
+        result.AppendLine("| --- | --- | --- | --- | --- | --- | --- |");
+        foreach (var type in AssemblyTypes)
+            foreach (var property in scan.GameFields.PropertiesFor(type)
+                         .OrderBy(x => x.Path, StringComparer.Ordinal)
+                         .ThenBy(x => x.DeclaringType, StringComparer.Ordinal))
+            {
+                result.Append("| ").Append(Escape(type)).Append(" | ")
+                    .Append(Escape(property.Path)).Append(" | ")
+                    .Append(Escape(property.TypeName)).Append(" | ")
+                    .Append(Escape(property.DeclaringType)).Append(" | ")
+                    .Append(property.IsInherited ? "继承成员" : "根类型直接声明").Append(" | ")
+                    .Append(!property.HasGetter ? "无" : property.GetterIsPublic ? "公开实例" : "非公开/非实例")
+                    .Append(" | ")
+                    .Append(!property.HasSetter ? "无" : property.SetterIsPublic ? "公开实例" : "非公开/非实例")
+                    .AppendLine(" |");
+            }
+        result.AppendLine();
+
         if (scan.Warnings.Count > 0)
         {
             result.AppendLine("## 扫描注意事项");
             result.AppendLine();
-            // Never include local absolute paths or game content in exported
-            // diagnostics: the report is shareable without identifying a user.
             result.AppendLine("扫描时发生读取异常或缺项，共 " +
                 scan.Warnings.Count.ToString(CultureInfo.InvariantCulture) +
                 " 条；请在程序内查看状态并复核本地安装。");
@@ -141,13 +165,14 @@ public static class FieldCoverageReport
         result.AppendLine("## 尚未验证");
         result.AppendLine();
         result.AppendLine("- 游戏实际加载、继承 / PatchOperation 的最终生效值、不同 DLC 组合合法性。");
+        result.AppendLine("- CLR 属性是否可由 DirectXmlToObjectNew 写入；属性访问器元数据不是序列化证明。");
         result.AppendLine("- 复杂集合、多态 Class、空节点、运行时 C# 逻辑与第三方 Mod 注入字段。");
         result.AppendLine("- 当前报告使用观察路径与程序集候选，不提供完整性百分比。");
 
         return result.ToString();
     }
 
-    /// <summary>Machine-readable XML sample evidence only; not a serialization schema.</summary>
+    /// <summary>Machine-readable XML sample evidence and separate DLL-only candidates.</summary>
     public static string GenerateSampleJson(DefCatalog.CatalogScan scan)
     {
         ArgumentNullException.ThrowIfNull(scan);
@@ -180,8 +205,6 @@ public static class FieldCoverageReport
                     identity.Sha256
                 }
                 : null,
-            // Keep CLR candidates separate from XML sample rows. A matching
-            // path is not proof that a member is writable through RimWorld XML.
             DllCandidates = AssemblyTypes.SelectMany(type =>
                 scan.GameFields.For(type).Select(field => new
                 {
@@ -195,13 +218,28 @@ public static class FieldCoverageReport
                 })).OrderBy(x => x.DefType, StringComparer.Ordinal)
                     .ThenBy(x => x.Path, StringComparer.Ordinal)
                     .ThenBy(x => x.DeclaringType, StringComparer.Ordinal).ToArray(),
+            DllPropertyCandidates = AssemblyTypes.SelectMany(type =>
+                scan.GameFields.PropertiesFor(type).Select(property => new
+                {
+                    DefType = type,
+                    property.Path,
+                    property.TypeName,
+                    property.DeclaringType,
+                    property.IsInherited,
+                    property.HasGetter,
+                    property.GetterIsPublic,
+                    property.HasSetter,
+                    property.SetterIsPublic,
+                    Evidence = "仅在 DLL 中观察到"
+                })).OrderBy(x => x.DefType, StringComparer.Ordinal)
+                    .ThenBy(x => x.Path, StringComparer.Ordinal)
+                    .ThenBy(x => x.DeclaringType, StringComparer.Ordinal).ToArray(),
             Packages = scan.Packages.OrderBy(x => x.Name, StringComparer.Ordinal)
                 .Select(x => new { x.Name, x.Present, x.DefinitionCount }).ToArray(),
             WarningCount = scan.Warnings.Count,
             Rows = rows
         }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
     }
-
 
     /// <summary>Deterministic CSV export of observed XML sample evidence only.</summary>
     public static string GenerateSampleCsv(DefCatalog.CatalogScan scan)
@@ -210,9 +248,6 @@ public static class FieldCoverageReport
         if (!scan.IsGameInstallation)
             throw new InvalidOperationException("请先连接合法 RimWorld 游戏安装目录。");
 
-        // RFC 4180 records use CRLF regardless of the host OS. Avoid
-        // AppendLine so identical evidence produces byte-identical exports
-        // on Windows, Linux, and macOS.
         const string newline = "\r\n";
         var result = new StringBuilder();
         var identity = scan.GameFields.Identity;
