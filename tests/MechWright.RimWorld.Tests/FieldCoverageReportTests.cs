@@ -51,6 +51,23 @@ public sealed class FieldCoverageReportTests
                 jsonIdentity.GetProperty("ModuleVersionId").GetString());
             Assert.Equal(assemblyIdentity.Sha256, jsonIdentity.GetProperty("Sha256").GetString());
 
+            var dllProperties = json.RootElement.GetProperty("DllPropertyCandidates")
+                .EnumerateArray().ToArray();
+            var publicValue = Assert.Single(dllProperties.Where(x =>
+                x.GetProperty("DefType").GetString() == "ThingDef" &&
+                x.GetProperty("Path").GetString() == "PublicValue"));
+            Assert.Equal("仅在 DLL 中观察到",
+                publicValue.GetProperty("Evidence").GetString());
+            Assert.True(publicValue.GetProperty("GetterIsPublic").GetBoolean());
+            Assert.True(publicValue.GetProperty("SetterIsPublic").GetBoolean());
+            Assert.DoesNotContain(json.RootElement.GetProperty("DllCandidates").EnumerateArray(),
+                x => x.GetProperty("Path").GetString() == "PublicValue");
+
+            var markdown = FieldCoverageReport.Generate(scan);
+            Assert.Contains("仅从程序集元数据推导的 CLR 属性", markdown,
+                StringComparison.Ordinal);
+            Assert.Contains("PublicValue", markdown, StringComparison.Ordinal);
+
             var csv = FieldCoverageReport.GenerateSampleCsv(scan);
             Assert.StartsWith("def_type,xml_path,package,class_context,source_relative_path,source_sha256,observations,evidence_status,assembly_file_name,assembly_name,assembly_version,assembly_mvid,assembly_sha256\r\n",
                 csv, StringComparison.Ordinal);
