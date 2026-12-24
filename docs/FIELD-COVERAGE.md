@@ -329,7 +329,7 @@
 ## 2026-12-24 增量：嵌套 CLR Property 证据
 
 - CLR Property 扫描现在沿明确允许的 ThingDef.race / ThingDef.graphicData 对象分支递归，并同时识别这些分支由 Field 引用的嵌套类型；递归深度与数量上限沿用 Field 目录的保守边界。
-- 嵌套 Property 的路径带父路径前缀，DeclaringType 与 IsInherited 仍按原始 Def 根类型计算；同名成员按声明类型保留。
+- 嵌套 Property 的路径带父路径前缀，DeclaringType 保留实际声明类型；IsInherited 按当前扫描分支的 CLR 类型根计算（例如 race 分支相对 RaceProperties，而非 ThingDef），同名成员按声明类型保留。
 - 对任意 List、Dictionary、comps 或未知对象类型不进行递归展开，避免将 DLL 元数据误作 XML schema。
 - 合成测试覆盖 race/NestedValue 及嵌套基类属性 race/InheritedNestedValue。该测试只证明 PE 元数据扫描，不证明官方 RimWorld DLL、XML Loader 可写或游戏加载成功。
 - 本轮新增已确认可写入 XML 字段：0；官方 Core + DLC 实测覆盖率仍未知。

@@ -15,7 +15,7 @@ The Property catalog handled direct properties on each Def root and its same-mod
 
 - Property scanning now recursively inspects nested types reached through the explicit race / graphicData branches.
 - It follows either a Property or Field reference for those two named branches, because the nested object may be exposed as either CLR member kind.
-- Nested paths retain their parent prefix; declaration identity and inherited status remain relative to the original Def root.
+- Nested paths retain their parent prefix and declaration identity. Inherited status is evaluated relative to the current nested branch root (for example RaceProperties), so a direct property on RaceProperties is not mislabeled as inherited from ThingDef.
 - Same-module base types are resolved through the metadata type map. Cross-assembly TypeReference resolution remains intentionally unsupported.
 - Generic collections, arbitrary object graphs, polymorphic comps, and unknown nested branches are not flattened.
 
