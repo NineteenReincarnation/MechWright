@@ -233,8 +233,13 @@ public sealed class GameAssemblyFieldCatalog
                     hasGetter, getterPublic, hasSetter, setterPublic));
                 if (depth == 0 && (name is "race" or "graphicData") &&
                     types.TryGetValue(typeName, out var nestedPropertyType))
-                    CollectProperties(reader, nestedPropertyType, defType, scannedRootDeclaring,
+                {
+                    var nestedInfo = reader.GetTypeDefinition(nestedPropertyType);
+                    var nestedRoot = FullName(reader.GetString(nestedInfo.Namespace),
+                        reader.GetString(nestedInfo.Name));
+                    CollectProperties(reader, nestedPropertyType, defType, nestedRoot,
                         path + "/", depth + 1, output, seen, types, signatures, token);
+                }
             }
             if (depth == 0)
             {
@@ -247,9 +252,14 @@ public sealed class GameAssemblyFieldCatalog
                     try { fieldType = field.DecodeSignature(signatures, null); }
                     catch (BadImageFormatException) { continue; }
                     if (types.TryGetValue(fieldType, out var nestedFieldType))
-                        CollectProperties(reader, nestedFieldType, defType, scannedRootDeclaring,
+                    {
+                        var nestedInfo = reader.GetTypeDefinition(nestedFieldType);
+                        var nestedRoot = FullName(reader.GetString(nestedInfo.Namespace),
+                            reader.GetString(nestedInfo.Name));
+                        CollectProperties(reader, nestedFieldType, defType, nestedRoot,
                             prefix + fieldName + "/", depth + 1, output, seen, types,
                             signatures, token);
+                    }
                 }
             }
             current = ResolveBase(reader, info.BaseType, types);
