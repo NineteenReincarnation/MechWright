@@ -137,8 +137,8 @@ public sealed class GameAssemblyFieldCatalog
             var seen = new HashSet<string>(StringComparer.Ordinal);
             Collect(reader, root, defType, rootDeclaring, "", 0, result, seen,
                 byName, signature, token);
-            CollectProperties(reader, root, defType, rootDeclaring, propertyResult,
-                new HashSet<string>(StringComparer.Ordinal), signature, token);
+            CollectProperties(reader, root, defType, rootDeclaring, "", 0, propertyResult,
+                new HashSet<string>(StringComparer.Ordinal), byName, signature, token);
             outputs[defType] = result.OrderBy(x => x.Path, StringComparer.Ordinal)
                 .ThenBy(x => x.DeclaringType, StringComparer.Ordinal).ToArray();
             propertyOutputs[defType] = propertyResult
@@ -199,9 +199,12 @@ public sealed class GameAssemblyFieldCatalog
     }
 
     private static void CollectProperties(MetadataReader reader, TypeDefinitionHandle root,
-        string defType, string scannedRootDeclaring, List<Property> output,
-        HashSet<string> seen, MetadataTypeNames signatures, CancellationToken token)
+        string defType, string scannedRootDeclaring, string prefix, int depth,
+        List<Property> output, HashSet<string> seen,
+        Dictionary<string, TypeDefinitionHandle> types,
+        MetadataTypeNames signatures, CancellationToken token)
     {
+        if (depth > 2 || output.Count >= 2400) return;
         var current = root;
         var visited = new HashSet<TypeDefinitionHandle>();
         while (!current.IsNil && visited.Add(current) && output.Count < 2400)
@@ -215,13 +218,11 @@ public sealed class GameAssemblyFieldCatalog
                 var property = reader.GetPropertyDefinition(handle);
                 var name = reader.GetString(property.Name);
                 if (!IsLegalXmlName(name) || name is "defName" or "label") continue;
-                var path = name;
+                var path = prefix + name;
                 if (!seen.Add(declaring + "|" + path)) continue;
-
                 string typeName;
                 try { typeName = property.DecodeSignature(signatures, null).ReturnType; }
                 catch (BadImageFormatException) { continue; }
-
                 var accessors = property.GetAccessors();
                 var hasGetter = !accessors.Getter.IsNil;
                 var hasSetter = !accessors.Setter.IsNil;
@@ -230,10 +231,28 @@ public sealed class GameAssemblyFieldCatalog
                 output.Add(new Property(defType, path, typeName, declaring,
                     !string.Equals(declaring, scannedRootDeclaring, StringComparison.Ordinal),
                     hasGetter, getterPublic, hasSetter, setterPublic));
+                if (depth == 0 && (name is "race" or "graphicData") &&
+                    types.TryGetValue(typeName, out var nestedPropertyType))
+                    CollectProperties(reader, nestedPropertyType, defType, scannedRootDeclaring,
+                        path + "/", depth + 1, output, seen, types, signatures, token);
             }
-            current = ResolveBase(reader, info.BaseType,
-                // Cross-module base references are intentionally not guessed.
-                new Dictionary<string, TypeDefinitionHandle>(StringComparer.Ordinal));
+            if (depth == 0)
+            {
+                foreach (var fieldHandle in info.GetFields())
+                {
+                    var field = reader.GetFieldDefinition(fieldHandle);
+                    var fieldName = reader.GetString(field.Name);
+                    if (fieldName is not ("race" or "graphicData")) continue;
+                    string fieldType;
+                    try { fieldType = field.DecodeSignature(signatures, null); }
+                    catch (BadImageFormatException) { continue; }
+                    if (types.TryGetValue(fieldType, out var nestedFieldType))
+                        CollectProperties(reader, nestedFieldType, defType, scannedRootDeclaring,
+                            prefix + fieldName + "/", depth + 1, output, seen, types,
+                            signatures, token);
+                }
+            }
+            current = ResolveBase(reader, info.BaseType, types);
         }
     }
 

@@ -35,7 +35,14 @@ public sealed class GameAssemblyFieldCatalogTests
             x.GetterIsPublic && x.HasSetter && !x.SetterIsPublic);
         Assert.Contains(properties, x => x.Path == "InheritedValue" && x.IsInherited &&
             x.DeclaringType.EndsWith(".FakeDef", StringComparison.Ordinal));
-        Assert.Equal(4, properties.Count);
+        Assert.Equal(6, properties.Count);
+        var nestedProperty = Assert.Single(properties.Where(x => x.Path == "race/NestedValue"));
+        Assert.Equal("System.Single", nestedProperty.TypeName);
+        Assert.False(nestedProperty.IsInherited);
+        var inheritedNestedProperty = Assert.Single(properties.Where(x =>
+            x.Path == "race/InheritedNestedValue"));
+        Assert.True(inheritedNestedProperty.IsInherited);
+        Assert.Equal("InheritedRaceProperties", inheritedNestedProperty.DeclaringType.Split('.').Last());
         Assert.Contains(fields, x => x.Path == "race/baseBodySize" && x.Kind == "Number");
         var inheritedRaceField = Assert.Single(fields.Where(x =>
             x.Path == "race/inheritedRaceField"));
@@ -152,6 +159,7 @@ namespace MechWright.RimWorld.Tests.FixtureModels
     public class InheritedRaceProperties
     {
         public float inheritedRaceField;
+        public float InheritedNestedValue { get; set; }
     }
 
     public sealed class RaceProperties : InheritedRaceProperties
@@ -160,6 +168,7 @@ namespace MechWright.RimWorld.Tests.FixtureModels
         public bool needsRest;
         public WeightClass mechWeightClass;
         public List<string> tools = [];
+        public float NestedValue { get; set; }
     }
 
     public sealed class ThingDef : FakeDef

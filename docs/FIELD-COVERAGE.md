@@ -324,3 +324,12 @@
 - Added a synthetic report test asserting that a public get/set property appears in `DllPropertyCandidates`, does not appear in `DllCandidates`, and is visible in Markdown. The test uses the test assembly copied into a synthetic installation layout; it is not official game evidence.
 - The source commit `bb48a16` passed push workflow Run [#433](https://github.com/NineteenReincarnation/MechWright/actions/runs/51136936683). The report/test additions in this increment require their own CI run.
 - No field was promoted to `confirmed_xml_writable`. No official RimWorld 1.7 Core/DLC scan or loader-backed Property write test was available. Full coverage remains unknown.
+
+
+## 2026-12-24 增量：嵌套 CLR Property 证据
+
+- CLR Property 扫描现在沿明确允许的 ThingDef.race / ThingDef.graphicData 对象分支递归，并同时识别这些分支由 Field 引用的嵌套类型；递归深度与数量上限沿用 Field 目录的保守边界。
+- 嵌套 Property 的路径带父路径前缀，DeclaringType 与 IsInherited 仍按原始 Def 根类型计算；同名成员按声明类型保留。
+- 对任意 List、Dictionary、comps 或未知对象类型不进行递归展开，避免将 DLL 元数据误作 XML schema。
+- 合成测试覆盖 race/NestedValue 及嵌套基类属性 race/InheritedNestedValue。该测试只证明 PE 元数据扫描，不证明官方 RimWorld DLL、XML Loader 可写或游戏加载成功。
+- 本轮新增已确认可写入 XML 字段：0；官方 Core + DLC 实测覆盖率仍未知。
