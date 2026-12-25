@@ -333,3 +333,13 @@
 - 对任意 List、Dictionary、comps 或未知对象类型不进行递归展开，避免将 DLL 元数据误作 XML schema。
 - 合成测试覆盖 race/NestedValue 及嵌套基类属性 race/InheritedNestedValue。该测试只证明 PE 元数据扫描，不证明官方 RimWorld DLL、XML Loader 可写或游戏加载成功。
 - 本轮新增已确认可写入 XML 字段：0；官方 Core + DLC 实测覆盖率仍未知。
+
+
+## 2026-12-25 增量：自定义 StatModifier XML 映射字段保护
+
+- 对照 RimWorld Wiki 的 Def 类与 XML 序列化说明，确认 `StatModifier` 的 `statOffsets` 样本采用自定义加载：子节点名（例如 `Beauty`）作为 `StatDef` 交叉引用键，节点文本作为数值。该路径不是普通 CLR 属性/字段名映射。
+- `NativeFieldCatalog` 仍可把 `statOffsets/Beauty` 保留为“仅在样本出现”的观察路径，但现在禁止通过普通标量插入入口创建/修改该路径；避免把自定义映射键误当作可任意新增的 XML 成员。
+- 新增合成测试：观察 `statOffsets/Beauty`、确认 `CanInsert=false)，并将候选人为构造成 `CanInsert=true) 后验证 Apply 的第二道路径保护仍拒绝修改且文档不变。测试 DefName 使用 `MP_` 前缀。
+- 这项保护只覆盖已查证的 `statOffsets` 特殊映射。其他潜在 `LoadDataFromXmlCustom` 类型必须逐项从 DLL/官方样本确认，不据此推断所有字典或自定义集合。
+- 证据等级：该路径为公开原版 XML 结构说明中的样本/序列化行为证据；本轮没有官方安装 XML、Assembly-CSharp.dll 或游戏加载运行环境。没有新增“已确认可写入 XML”字段。
+- 下一步：为已确认的自定义映射类型建立专门元数据记录（容器类型、键类型、值类型、解析入口、交叉引用目标），再逐项审计 `statFactors`、`statBases` 及其他类似路径；未确认前保持普通标量插入关闭。
