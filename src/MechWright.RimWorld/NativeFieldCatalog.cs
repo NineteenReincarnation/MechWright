@@ -70,7 +70,8 @@ public sealed class NativeFieldCatalog
         if (parts.Any(x => x is "li" or "defName" or "comps" or "verbs" or
             "tools" or "lifeStages" or "modExtensions" or "hediffGivers" or
             "recipes" or "butcherProducts" or "costList" or "thingCategories" or
-            "weaponTags" or "apparelTags" or "tradeTags" or "researchPrerequisites"))
+            "weaponTags" or "apparelTags" or "tradeTags" or "researchPrerequisites" or
+            "statOffsets"))
             return false;
         return parts.Length <= 3;
     }
