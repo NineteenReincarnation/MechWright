@@ -150,6 +150,29 @@ public sealed class NativeFieldCatalogTests
 
 
     [Fact]
+    public void CustomStatModifierMapLeavesAreObservedButNeverOfferedAsScalarInsertion()
+    {
+        // StatModifier uses LoadDataFromXmlCustom: the child tag is a StatDef
+        // cross-reference key, not an ordinary CLR member name.
+        var source = new VanillaMechanoidLibrary.SourceDef(
+            "ThingDef", "MP_StatMap", null, null, "Core", "StatMap.xml",
+            XElement.Parse("<ThingDef><defName>MP_StatMap</defName>" +
+                "<statOffsets><Beauty>2.5</Beauty></statOffsets></ThingDef>"));
+        var field = Assert.Single(NativeFieldCatalog.Build([source]).For("ThingDef")
+            .Where(x => x.Path == "statOffsets/Beauty"));
+
+        Assert.False(field.CanInsert);
+        var crafted = field with { CanInsert = true };
+        var document = DefDocument.Parse(
+            "<Defs><ThingDef><defName>MP_NewStatMap</defName></ThingDef></Defs>");
+        var before = document.Export();
+        Assert.Throws<InvalidOperationException>(() => NativeFieldCatalog.Apply(
+            document, document.Definitions().Single(), crafted, "3.0"));
+        Assert.Equal(before, document.Export());
+        Assert.False(document.IsDirty);
+    }
+
+    [Fact]
     public void EvidenceKeepsSeparateSourceFilesAndHashesForSameField()
     {
         var first = new VanillaMechanoidLibrary.SourceDef(
