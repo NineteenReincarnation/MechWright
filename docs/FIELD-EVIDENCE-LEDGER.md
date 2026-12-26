@@ -136,3 +136,13 @@ Array signature formatting now distinguishes SZArray `T[]`, non-vector rank-one 
 - A synthetic report test checks that `ThingDef.PublicValue` is emitted as a DLL-only property, is not mixed into field candidates, and appears in Markdown. It does not prove XML property deserialization.
 - `bb48a16` Property/array metadata implementation passed push workflow Run [#433](https://github.com/NineteenReincarnation/MechWright/actions/runs/51136936683). This report/export follow-up requires its own CI acceptance.
 - No official game binary or Core/DLC XML was scanned here. No property or field was promoted to `confirmed_xml_writable`.
+
+## 2026-12-26 generic collection and custom-loader boundary
+
+- Current metadata signatures render generic instantiations as CLR strings, but there is no separate structured inventory for List<T> / Dictionary<TKey,TValue>. Record this as an implementation gap, not as supported collection schema.
+- Proposed CollectionMember records must preserve owner Def type, member kind (Field/Property), member name/path, generic definition, arity, element or key/value type signatures, declaring type, and inherited status. Initial recognition should be exact and bounded; unknown generic definitions remain opaque.
+- Collection metadata is DLL-only. It must not create XML paths or imply a list item template. Correlate only with source XML evidence keyed by package, Def type, path, Class context, source-relative path and SHA-256.
+- Public LoadDataFromXmlCustom documentation confirms a custom parser route distinct from ordinary member mapping. Keep each discovered custom loader separate; the statOffsets guard is narrow and does not prove statFactors uses the same mechanism.
+- Public third-party 1.7 references and public HugsLib path snapshots are external sample clues only; do not mix them into local official Core/DLC counts or assign a game_build from their timestamps.
+- Push Run #445 for source commit 9d09b9f completed successfully. CI validates synthetic fixtures only; no field is promoted to confirmed_xml_writable.
+- No official installation XML/DLL corpus or in-game load environment was available in this run. Full coverage remains unknown.
