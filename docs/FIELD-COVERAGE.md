@@ -343,3 +343,12 @@
 - 这项保护只覆盖已查证的 `statOffsets` 特殊映射。其他潜在 `LoadDataFromXmlCustom` 类型必须逐项从 DLL/官方样本确认，不据此推断所有字典或自定义集合。
 - 证据等级：该路径为公开原版 XML 结构说明中的样本/序列化行为证据；本轮没有官方安装 XML、Assembly-CSharp.dll 或游戏加载运行环境。没有新增“已确认可写入 XML”字段。
 - 下一步：为已确认的自定义映射类型建立专门元数据记录（容器类型、键类型、值类型、解析入口、交叉引用目标），再逐项审计 `statFactors`、`statBases` 及其他类似路径；未确认前保持普通标量插入关闭。
+
+## 2026-12-26 增量：泛型集合元数据缺口与外部证据边界
+
+- 复核当前 GameAssemblyFieldCatalog：泛型实例签名已格式化为 CLR 类型字符串，但尚无独立的 List<T>/Dictionary<TKey,TValue> 集合成员目录，也未记录元素/键/值类型、所属 Field/Property 和声明来源。不得把字符串签名格式化误报为集合 schema 支持。
+- NativeListEditor 已具备直接列表项增删、复制、移动、替换、选中成员叶字段编辑、Class 编辑及可撤销变更；后续应扩展现有编辑器，不恢复多步骤向导。
+- 本轮公开资料补充：RimWorld Wiki 的 XML/CLR 指南说明 LoadDataFromXmlCustom 是独立的自定义解析路径；XML Def 指南说明普通节点与对象成员/Def 引用关系。第三方 1.7.4981 rev136 参考及公开日志中的 Core/DLC 路径仅作外部样本线索，不并入本机官方扫描统计。
+- Run #445（提交 9d09b9f）已完成 success：https://github.com/NineteenReincarnation/MechWright/actions/runs/51827559172。它验证 statOffsets 插入保护和合成测试，不是官方游戏加载测试。
+- 下一步：增加独立 CollectionMember 目录，首批精确识别 List<T> 与 Dictionary<TKey,TValue>；记录 Field/Property 来源、DeclaringType、继承状态、泛型定义及类型参数。不得由集合元数据自动生成 XML 路径或标记为可写。
+- 本轮新增 confirmed_xml_writable 字段：0；官方 Core + 全 DLC 安装扫描和游戏加载验证仍缺失；覆盖率未知。详见 FIELD-METADATA-AUDIT-2026-12-26.md。
