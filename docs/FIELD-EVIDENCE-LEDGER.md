@@ -146,3 +146,12 @@ Array signature formatting now distinguishes SZArray `T[]`, non-vector rank-one 
 - Public third-party 1.7 references and public HugsLib path snapshots are external sample clues only; do not mix them into local official Core/DLC counts or assign a game_build from their timestamps.
 - Push Run #445 for source commit 9d09b9f completed successfully. CI validates synthetic fixtures only; no field is promoted to confirmed_xml_writable.
 - No official installation XML/DLL corpus or in-game load environment was available in this run. Full coverage remains unknown.
+
+## 2026-12-27 bounded CLR collection metadata
+
+- Added `CollectionMember` as an independent metadata record. Exact recognized generic definitions are `System.Collections.Generic.List`1` (arity 1) and `System.Collections.Generic.Dictionary`2` (arity 2).
+- The record retains DefType, CLR path, member kind (Field/Property), generic definition, arity, element type or key/value type, declaring type, and inherited status. Collection count is exposed separately from Field and Property counts.
+- The parser splits generic arguments only at top-level commas, preserving nested generic argument signatures. Unknown generic definitions or malformed/arity-mismatched signatures remain unclassified.
+- Collection metadata is DLL-only. It must not be interpreted as XML `li` evidence, Def reference validation, a custom-loader schema, or a writable field. No UI or automatic XML insertion behavior changed.
+- Synthetic tests cover nested collection element type, inherited field provenance, and a Dictionary property. These tests validate metadata extraction only; they do not use official RimWorld binaries.
+- No official Core/DLC XML or Assembly-CSharp.dll was scanned and no in-game loader test was run. No `confirmed_xml_writable` evidence was added.
