@@ -35,7 +35,7 @@ public sealed class GameAssemblyFieldCatalogTests
             x.GetterIsPublic && x.HasSetter && !x.SetterIsPublic);
         Assert.Contains(properties, x => x.Path == "InheritedValue" && x.IsInherited &&
             x.DeclaringType.EndsWith(".FakeDef", StringComparison.Ordinal));
-        Assert.Equal(6, properties.Count);
+        Assert.Equal(7, properties.Count);
         var nestedProperty = Assert.Single(properties.Where(x => x.Path == "race/NestedValue"));
         Assert.Equal("System.Single", nestedProperty.TypeName);
         Assert.False(nestedProperty.IsInherited);
@@ -54,6 +54,22 @@ public sealed class GameAssemblyFieldCatalogTests
         Assert.DoesNotContain(fields, x => x.Path == "staticTag");
         Assert.DoesNotContain(fields, x => x.Path == "defName");
         Assert.DoesNotContain(fields, x => x.Path == "tools");
+        var collections = catalog.CollectionsFor("ThingDef");
+        Assert.Contains(collections, x => x.Path == "race/tools" &&
+            x.MemberKind == "Field" && x.GenericDefinition == "System.Collections.Generic.List`1" &&
+            x.Arity == 1 && x.ElementType == "System.String" &&
+            x.KeyType == null && x.ValueType == null);
+        Assert.Contains(collections, x => x.Path == "customWeights" &&
+            x.MemberKind == "Property" &&
+            x.GenericDefinition == "System.Collections.Generic.Dictionary`2" &&
+            x.Arity == 2 && x.ElementType == null &&
+            x.KeyType == "System.String" && x.ValueType == "System.Single");
+        Assert.Contains(collections, x => x.Path == "inheritedItems" &&
+            x.IsInherited && x.DeclaringType.EndsWith(".FakeDef", StringComparison.Ordinal) &&
+            x.ElementType == "System.Int32");
+        Assert.Contains(collections, x => x.Path == "race/customPayloads" &&
+            x.ElementType == "MechWright.RimWorld.Tests.FixtureModels.FixturePayload");
+        Assert.Equal(4, collections.Count);
         Assert.Contains(catalog.For("PawnKindDef"), x =>
             x.Path == "combatPower" && x.Kind == "Number");
     }
@@ -151,10 +167,16 @@ namespace MechWright.RimWorld.Tests.FixtureModels
         public string description = "";
         public string defName = "";
         public string InheritedValue { get; set; } = "";
+        public List<int> inheritedItems = [];
         private float privateField;
     }
 
     public enum WeightClass { Light, Medium, Heavy }
+
+    public sealed class FixturePayload
+    {
+        public float amount;
+    }
 
     public class InheritedRaceProperties
     {
@@ -168,6 +190,7 @@ namespace MechWright.RimWorld.Tests.FixtureModels
         public bool needsRest;
         public WeightClass mechWeightClass;
         public List<string> tools = [];
+        public List<FixturePayload> customPayloads = [];
         public float NestedValue { get; set; }
     }
 
@@ -181,6 +204,7 @@ namespace MechWright.RimWorld.Tests.FixtureModels
         public float PublicValue { get; set; }
         public float ReadOnlyValue => 1f;
         public float PrivateSetValue { get; private set; }
+        public Dictionary<string, float> customWeights { get; set; } = [];
     }
 
     public sealed class PawnKindDef : FakeDef
