@@ -35,15 +35,24 @@ public sealed class GameAssemblyFieldCatalog
         bool IsInherited, bool HasGetter, bool GetterIsPublic,
         bool HasSetter, bool SetterIsPublic);
 
+    /// <summary>Bounded CLR collection metadata only; not an XML list schema.</summary>
+    public sealed record CollectionMember(
+        string DefType, string Path, string MemberKind, string GenericDefinition,
+        int Arity, string? ElementType, string? KeyType, string? ValueType,
+        string DeclaringType, bool IsInherited);
+
     private readonly IReadOnlyDictionary<string, IReadOnlyList<Field>> _fields;
     private readonly IReadOnlyDictionary<string, IReadOnlyList<Property>> _properties;
+    private readonly IReadOnlyDictionary<string, IReadOnlyList<CollectionMember>> _collections;
     private GameAssemblyFieldCatalog(
         IReadOnlyDictionary<string, IReadOnlyList<Field>> fields,
         IReadOnlyDictionary<string, IReadOnlyList<Property>> properties,
+        IReadOnlyDictionary<string, IReadOnlyList<CollectionMember>> collections,
         AssemblyIdentity? identity = null)
     {
         _fields = fields;
         _properties = properties;
+        _collections = collections;
         Identity = identity;
     }
 
@@ -51,7 +60,8 @@ public sealed class GameAssemblyFieldCatalog
 
     public static GameAssemblyFieldCatalog Empty { get; } =
         new(new Dictionary<string, IReadOnlyList<Field>>(StringComparer.Ordinal),
-            new Dictionary<string, IReadOnlyList<Property>>(StringComparer.Ordinal));
+            new Dictionary<string, IReadOnlyList<Property>>(StringComparer.Ordinal),
+            new Dictionary<string, IReadOnlyList<CollectionMember>>(StringComparer.Ordinal));
 
     public IReadOnlyList<Field> For(string defType) =>
         _fields.GetValueOrDefault(defType) ?? [];
@@ -59,8 +69,12 @@ public sealed class GameAssemblyFieldCatalog
     public IReadOnlyList<Property> PropertiesFor(string defType) =>
         _properties.GetValueOrDefault(defType) ?? [];
 
+    public IReadOnlyList<CollectionMember> CollectionsFor(string defType) =>
+        _collections.GetValueOrDefault(defType) ?? [];
+
     public int Count => _fields.Values.Sum(x => x.Count);
     public int PropertyCount => _properties.Values.Sum(x => x.Count);
+    public int CollectionCount => _collections.Values.Sum(x => x.Count);
 
     /// <summary>Formats an ECMA-335 array signature without conflating SZArray and MDArray.</summary>
     public static string FormatArrayTypeName(string elementType, int rank, bool isSzArray)
@@ -122,11 +136,13 @@ public sealed class GameAssemblyFieldCatalog
         var signature = new MetadataTypeNames();
         var outputs = new Dictionary<string, IReadOnlyList<Field>>(StringComparer.Ordinal);
         var propertyOutputs = new Dictionary<string, IReadOnlyList<Property>>(StringComparer.Ordinal);
+        var collectionOutputs = new Dictionary<string, IReadOnlyList<CollectionMember>>(StringComparer.Ordinal);
         foreach (var defType in known)
         {
             if (!byShortName.TryGetValue(defType, out var root)) continue;
             var result = new List<Field>();
             var propertyResult = new List<Property>();
+            var collectionResult = new List<CollectionMember>();
             // Keep inheritance relative to the original Def root even when
             // recursively inspecting an explicitly supported nested object.
             var rootInfo = reader.GetTypeDefinition(root);
@@ -136,24 +152,29 @@ public sealed class GameAssemblyFieldCatalog
             // (for example with a hidden/new field). Keep each CLR declaration.
             var seen = new HashSet<string>(StringComparer.Ordinal);
             Collect(reader, root, defType, rootDeclaring, "", 0, result, seen,
-                byName, signature, token);
+                byName, signature, token, collectionResult);
             CollectProperties(reader, root, defType, rootDeclaring, "", 0, propertyResult,
-                new HashSet<string>(StringComparer.Ordinal), byName, signature, token);
+                new HashSet<string>(StringComparer.Ordinal), byName, signature, token,
+                collectionResult);
             outputs[defType] = result.OrderBy(x => x.Path, StringComparer.Ordinal)
                 .ThenBy(x => x.DeclaringType, StringComparer.Ordinal).ToArray();
             propertyOutputs[defType] = propertyResult
                 .OrderBy(x => x.Path, StringComparer.Ordinal)
                 .ThenBy(x => x.DeclaringType, StringComparer.Ordinal).ToArray();
+            collectionOutputs[defType] = collectionResult
+                .OrderBy(x => x.Path, StringComparer.Ordinal)
+                .ThenBy(x => x.MemberKind, StringComparer.Ordinal)
+                .ThenBy(x => x.DeclaringType, StringComparer.Ordinal).ToArray();
         }
-        return new GameAssemblyFieldCatalog(outputs, propertyOutputs, identity);
+        return new GameAssemblyFieldCatalog(outputs, propertyOutputs, collectionOutputs, identity);
     }
 
     private static void Collect(MetadataReader reader, TypeDefinitionHandle root,
         string defType, string scannedRootDeclaring, string prefix, int depth, List<Field> output,
         HashSet<string> seen, Dictionary<string, TypeDefinitionHandle> types,
-        MetadataTypeNames signatures, CancellationToken token)
+        MetadataTypeNames signatures, CancellationToken token, List<CollectionMember> collections)
     {
-        if (depth > 2 || output.Count >= 2400) return;
+        if (depth > 2 || output.Count >= 2400 || collections.Count >= 2400) return;
         var current = root;
         var visited = new HashSet<TypeDefinitionHandle>();
         while (!current.IsNil && visited.Add(current))
@@ -178,6 +199,10 @@ public sealed class GameAssemblyFieldCatalog
                 string typeName;
                 try { typeName = field.DecodeSignature(signatures, null); }
                 catch (BadImageFormatException) { continue; }
+                if (TryCreateCollectionMember(defType, path, "Field", typeName, declaring,
+                    !string.Equals(declaring, scannedRootDeclaring, StringComparison.Ordinal),
+                    out var collection))
+                    collections.Add(collection);
                 var kind = Classify(typeName, reader, types, out var choices);
                 if (kind != null)
                 {
@@ -192,7 +217,7 @@ public sealed class GameAssemblyFieldCatalog
                 if (depth != 0 || fieldName is not ("race" or "graphicData")) continue;
                 if (!types.TryGetValue(typeName, out var nested)) continue;
                 Collect(reader, nested, defType, scannedRootDeclaring,
-                    path + "/", depth + 1, output, seen, types, signatures, token);
+                    path + "/", depth + 1, output, seen, types, signatures, token, collections);
             }
             current = ResolveBase(reader, info.BaseType, types);
         }
@@ -202,9 +227,9 @@ public sealed class GameAssemblyFieldCatalog
         string defType, string scannedRootDeclaring, string prefix, int depth,
         List<Property> output, HashSet<string> seen,
         Dictionary<string, TypeDefinitionHandle> types,
-        MetadataTypeNames signatures, CancellationToken token)
+        MetadataTypeNames signatures, CancellationToken token, List<CollectionMember> collections)
     {
-        if (depth > 2 || output.Count >= 2400) return;
+        if (depth > 2 || output.Count >= 2400 || collections.Count >= 2400) return;
         var current = root;
         var visited = new HashSet<TypeDefinitionHandle>();
         while (!current.IsNil && visited.Add(current) && output.Count < 2400)
@@ -228,9 +253,12 @@ public sealed class GameAssemblyFieldCatalog
                 var hasSetter = !accessors.Setter.IsNil;
                 var getterPublic = hasGetter && IsPublicInstanceMethod(reader, accessors.Getter);
                 var setterPublic = hasSetter && IsPublicInstanceMethod(reader, accessors.Setter);
+                var inherited = !string.Equals(declaring, scannedRootDeclaring, StringComparison.Ordinal);
                 output.Add(new Property(defType, path, typeName, declaring,
-                    !string.Equals(declaring, scannedRootDeclaring, StringComparison.Ordinal),
-                    hasGetter, getterPublic, hasSetter, setterPublic));
+                    inherited, hasGetter, getterPublic, hasSetter, setterPublic));
+                if (TryCreateCollectionMember(defType, path, "Property", typeName, declaring,
+                    inherited, out var collection))
+                    collections.Add(collection);
                 if (depth == 0 && (name is "race" or "graphicData") &&
                     types.TryGetValue(typeName, out var nestedPropertyType))
                 {
@@ -238,7 +266,7 @@ public sealed class GameAssemblyFieldCatalog
                     var nestedRoot = FullName(reader.GetString(nestedInfo.Namespace),
                         reader.GetString(nestedInfo.Name));
                     CollectProperties(reader, nestedPropertyType, defType, nestedRoot,
-                        path + "/", depth + 1, output, seen, types, signatures, token);
+                        path + "/", depth + 1, output, seen, types, signatures, token, collections);
                 }
             }
             if (depth == 0)
@@ -258,12 +286,52 @@ public sealed class GameAssemblyFieldCatalog
                             reader.GetString(nestedInfo.Name));
                         CollectProperties(reader, nestedFieldType, defType, nestedRoot,
                             prefix + fieldName + "/", depth + 1, output, seen, types,
-                            signatures, token);
+                            signatures, token, collections);
                     }
                 }
             }
             current = ResolveBase(reader, info.BaseType, types);
         }
+    }
+
+    private static bool TryCreateCollectionMember(string defType, string path,
+        string memberKind, string typeName, string declaringType, bool inherited,
+        out CollectionMember member)
+    {
+        member = null!;
+        var open = typeName.IndexOf('<');
+        if (open <= 0 || !typeName.EndsWith('>')) return false;
+        var genericDefinition = typeName[..open];
+        var expectedArity = genericDefinition switch
+        {
+            "System.Collections.Generic.List\u00601" => 1,
+            "System.Collections.Generic.Dictionary\u00602" => 2,
+            _ => 0
+        };
+        if (expectedArity == 0) return false;
+        var text = typeName[(open + 1)..^1];
+        var arguments = new List<string>();
+        var nesting = 0;
+        var start = 0;
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (text[i] == '<') nesting++;
+            else if (text[i] == '>') nesting--;
+            else if (text[i] == ',' && nesting == 0)
+            {
+                arguments.Add(text[start..i]);
+                start = i + 1;
+            }
+        }
+        arguments.Add(text[start..]);
+        if (arguments.Count != expectedArity || arguments.Any(string.IsNullOrWhiteSpace))
+            return false;
+        member = expectedArity == 1
+            ? new CollectionMember(defType, path, memberKind, genericDefinition, 1,
+                arguments[0], null, null, declaringType, inherited)
+            : new CollectionMember(defType, path, memberKind, genericDefinition, 2,
+                null, arguments[0], arguments[1], declaringType, inherited);
+        return true;
     }
 
     private static bool IsPublicInstanceMethod(MetadataReader reader, MethodDefinitionHandle handle)
