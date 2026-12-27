@@ -352,3 +352,12 @@
 - Run #445（提交 9d09b9f）已完成 success：https://github.com/NineteenReincarnation/MechWright/actions/runs/51827559172。它验证 statOffsets 插入保护和合成测试，不是官方游戏加载测试。
 - 下一步：增加独立 CollectionMember 目录，首批精确识别 List<T> 与 Dictionary<TKey,TValue>；记录 Field/Property 来源、DeclaringType、继承状态、泛型定义及类型参数。不得由集合元数据自动生成 XML 路径或标记为可写。
 - 本轮新增 confirmed_xml_writable 字段：0；官方 Core + 全 DLC 安装扫描和游戏加载验证仍缺失；覆盖率未知。详见 FIELD-METADATA-AUDIT-2026-12-26.md。
+
+## 2026-12-27 CLR collection-member inventory (DLL-only)
+
+- `GameAssemblyFieldCatalog` now exposes a separate `CollectionMember` inventory for exact generic definitions `System.Collections.Generic.List<T>` and `System.Collections.Generic.Dictionary<TKey,TValue>`.
+- Each record preserves Def root type, member path, Field/Property origin, generic definition, arity, element or key/value type signatures, CLR declaring type, and inherited status. Collection candidates are separate from scalar Field and Property inventories.
+- Recognition is deliberately exact and bounded. Other generic definitions remain opaque; the inventory does not create XML paths, infer `li` structure, generate list templates, or change Inspector insertion permissions.
+- Synthetic metadata tests cover `List<string>`, `List<FixturePayload>`, inherited `List<int>`, and `Dictionary<string,float>` on a Property. The fixture Def names remain `MP_`-prefixed where XML Defs are created.
+- Evidence status: **仅在 DLL 中观察到** for the metadata candidates in a target assembly scan. Synthetic test assembly observations are implementation tests only, not official RimWorld evidence. No field is promoted to confirmed XML-writable.
+- No official Core/DLC installation or in-game load test was available in this run. Total field coverage remains unknown.
