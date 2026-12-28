@@ -29,6 +29,13 @@
 - 新增针对集合路径、正常 race 标量及拒绝插入后 XML 不变性的回归测试。
 - 未获取本机 RimWorld 1.7 全 DLC 的真实 XML 和 DLL，不能生成可信的全量字段数量或覆盖百分比。
 
+## 2026-12-28 增量：CLR 集合候选独立报告
+
+- `FieldCoverageReport` 的 Markdown 报告新增“仅从程序集元数据推导的 CLR 集合成员”章节，分别展示 List / Dictionary 候选的泛型定义、元数、元素/键/值类型、Field/Property 来源、声明类型与继承状态。
+- JSON 新增独立 `DllCollectionCandidates` 数组；不并入 XML 样本 `Rows`、普通 `DllCandidates` 或 `DllPropertyCandidates`，状态固定为“仅在 DLL 中观察到”。
+- 新增报告测试断言，使用测试程序集中的 `RaceProperties.tools : List<string>` 合成元数据验证 JSON/Markdown 输出及不污染 XML 样本行。
+- 此实现只让既有集合目录可审计，不识别 XML `li` 映射、不生成编辑器模板、不升级 XML 可写状态。未扫描官方 RimWorld 安装，未增加已确认可写字段。
+
 ## 下一轮优先级
 
 1. 从合法安装的 Core + DLC 扫描结果导出字段清单，分别统计观察到的路径、DLL 候选、内置字段和缺口。
