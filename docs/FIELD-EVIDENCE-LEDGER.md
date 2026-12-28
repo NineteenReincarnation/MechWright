@@ -155,3 +155,10 @@ Array signature formatting now distinguishes SZArray `T[]`, non-vector rank-one 
 - Collection metadata is DLL-only. It must not be interpreted as XML `li` evidence, Def reference validation, a custom-loader schema, or a writable field. No UI or automatic XML insertion behavior changed.
 - Synthetic tests cover nested collection element type, inherited field provenance, and a Dictionary property. These tests validate metadata extraction only; they do not use official RimWorld binaries.
 - No official Core/DLC XML or Assembly-CSharp.dll was scanned and no in-game loader test was run. No `confirmed_xml_writable` evidence was added.
+
+## 2026-12-28 CLR collection report contract
+
+- Markdown now has a dedicated section for CLR collection candidates, separate from XML sample leaves and ordinary CLR Field/Property candidates.
+- JSON exports the same inventory as `DllCollectionCandidates`; each row carries DefType, member path and kind, generic definition/arity, element or key/value type, DeclaringType, inherited status, and the fixed evidence label `仅在 DLL 中观察到`.
+- This report shape is metadata provenance only. It does not establish XML `li[]`, dictionary child-name mapping, a custom loader's parsing semantics, XML writeability, roundtrip success, or game loading.
+- A synthetic report test checks the separation of collection candidates from XML sample `Rows`. The fixture is not an official RimWorld assembly or XML corpus.
