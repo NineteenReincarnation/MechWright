@@ -63,10 +63,26 @@ public sealed class FieldCoverageReportTests
             Assert.DoesNotContain(json.RootElement.GetProperty("DllCandidates").EnumerateArray(),
                 x => x.GetProperty("Path").GetString() == "PublicValue");
 
+            var dllCollections = json.RootElement.GetProperty("DllCollectionCandidates")
+                .EnumerateArray().ToArray();
+            var listCandidate = Assert.Single(dllCollections.Where(x =>
+                x.GetProperty("DefType").GetString() == "ThingDef" &&
+                x.GetProperty("Path").GetString() == "race/tools"));
+            Assert.Equal("Field", listCandidate.GetProperty("MemberKind").GetString());
+            Assert.Equal("System.Collections.Generic.List\u00601",
+                listCandidate.GetProperty("GenericDefinition").GetString());
+            Assert.Equal("System.String", listCandidate.GetProperty("ElementType").GetString());
+            Assert.Equal("仅在 DLL 中观察到", listCandidate.GetProperty("Evidence").GetString());
+            Assert.DoesNotContain(json.RootElement.GetProperty("Rows").EnumerateArray(),
+                x => x.GetProperty("Path").GetString() == "race/tools");
+
             var markdown = FieldCoverageReport.Generate(scan);
             Assert.Contains("仅从程序集元数据推导的 CLR 属性", markdown,
                 StringComparison.Ordinal);
             Assert.Contains("PublicValue", markdown, StringComparison.Ordinal);
+            Assert.Contains("仅从程序集元数据推导的 CLR 集合成员", markdown,
+                StringComparison.Ordinal);
+            Assert.Contains("race/tools", markdown, StringComparison.Ordinal);
 
             var csv = FieldCoverageReport.GenerateSampleCsv(scan);
             Assert.StartsWith("def_type,xml_path,package,class_context,source_relative_path,source_sha256,observations,evidence_status,assembly_file_name,assembly_name,assembly_version,assembly_mvid,assembly_sha256\r\n",
