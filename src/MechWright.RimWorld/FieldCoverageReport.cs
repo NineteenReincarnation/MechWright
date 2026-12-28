@@ -130,6 +130,32 @@ public static class FieldCoverageReport
             }
         result.AppendLine();
 
+        result.AppendLine("## 仅从程序集元数据推导的 CLR 集合成员");
+        result.AppendLine();
+        result.AppendLine("> 以下是 DLL-only 泛型签名候选，不代表 XML 使用 li、键值节点或可直接编辑。");
+        result.AppendLine();
+        result.AppendLine("| Def 类型 | 成员路径 | 成员来源 | 泛型定义 | 元数 | 元素类型 | 键类型 | 值类型 | DeclaringType | 声明关系 |");
+        result.AppendLine("| --- | --- | --- | --- | ---: | --- | --- | --- | --- | --- |");
+        foreach (var type in AssemblyTypes)
+            foreach (var collection in scan.GameFields.CollectionsFor(type)
+                         .OrderBy(x => x.Path, StringComparer.Ordinal)
+                         .ThenBy(x => x.MemberKind, StringComparer.Ordinal)
+                         .ThenBy(x => x.DeclaringType, StringComparer.Ordinal))
+            {
+                result.Append("| ").Append(Escape(type)).Append(" | ")
+                    .Append(Escape(collection.Path)).Append(" | ")
+                    .Append(Escape(collection.MemberKind)).Append(" | ")
+                    .Append(Escape(collection.GenericDefinition)).Append(" | ")
+                    .Append(collection.Arity.ToString(CultureInfo.InvariantCulture)).Append(" | ")
+                    .Append(Escape(collection.ElementType ?? "")).Append(" | ")
+                    .Append(Escape(collection.KeyType ?? "")).Append(" | ")
+                    .Append(Escape(collection.ValueType ?? "")).Append(" | ")
+                    .Append(Escape(collection.DeclaringType)).Append(" | ")
+                    .Append(collection.IsInherited ? "继承成员" : "根类型直接声明")
+                    .AppendLine(" |");
+            }
+        result.AppendLine();
+
         result.AppendLine("## 仅从程序集元数据推导的 CLR 属性");
         result.AppendLine();
         result.AppendLine("> 以下均为 DLL 元数据候选；Getter / Setter 可见性不证明 RimWorld XML Loader 会写入该属性。");
@@ -233,6 +259,24 @@ public static class FieldCoverageReport
                     Evidence = "仅在 DLL 中观察到"
                 })).OrderBy(x => x.DefType, StringComparer.Ordinal)
                     .ThenBy(x => x.Path, StringComparer.Ordinal)
+                    .ThenBy(x => x.DeclaringType, StringComparer.Ordinal).ToArray(),
+            DllCollectionCandidates = AssemblyTypes.SelectMany(type =>
+                scan.GameFields.CollectionsFor(type).Select(collection => new
+                {
+                    DefType = type,
+                    collection.Path,
+                    collection.MemberKind,
+                    collection.GenericDefinition,
+                    collection.Arity,
+                    collection.ElementType,
+                    collection.KeyType,
+                    collection.ValueType,
+                    collection.DeclaringType,
+                    collection.IsInherited,
+                    Evidence = "仅在 DLL 中观察到"
+                })).OrderBy(x => x.DefType, StringComparer.Ordinal)
+                    .ThenBy(x => x.Path, StringComparer.Ordinal)
+                    .ThenBy(x => x.MemberKind, StringComparer.Ordinal)
                     .ThenBy(x => x.DeclaringType, StringComparer.Ordinal).ToArray(),
             Packages = scan.Packages.OrderBy(x => x.Name, StringComparer.Ordinal)
                 .Select(x => new { x.Name, x.Present, x.DefinitionCount }).ToArray(),
