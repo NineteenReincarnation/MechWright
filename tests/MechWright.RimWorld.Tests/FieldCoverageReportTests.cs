@@ -76,6 +76,19 @@ public sealed class FieldCoverageReportTests
             Assert.DoesNotContain(json.RootElement.GetProperty("Rows").EnumerateArray(),
                 x => x.GetProperty("Path").GetString() == "race/tools");
 
+            var customLoaders = json.RootElement.GetProperty("DllCustomXmlLoaders")
+                .EnumerateArray().ToArray();
+            var fixtureLoader = Assert.Single(customLoaders.Where(x =>
+                x.GetProperty("DeclaringType").GetString()!.EndsWith(
+                    ".FixturePayload", StringComparison.Ordinal)));
+            Assert.Equal("LoadDataFromXmlCustom",
+                fixtureLoader.GetProperty("MethodName").GetString());
+            Assert.Equal("System.Void", fixtureLoader.GetProperty("ReturnType").GetString());
+            Assert.Equal("System.Xml.XmlNode",
+                fixtureLoader.GetProperty("ParameterTypes")[0].GetString());
+            Assert.Equal("仅在 DLL 中观察到",
+                fixtureLoader.GetProperty("Evidence").GetString());
+
             var markdown = FieldCoverageReport.Generate(scan);
             Assert.Contains("仅从程序集元数据推导的 CLR 属性", markdown,
                 StringComparison.Ordinal);
@@ -83,6 +96,9 @@ public sealed class FieldCoverageReportTests
             Assert.Contains("仅从程序集元数据推导的 CLR 集合成员", markdown,
                 StringComparison.Ordinal);
             Assert.Contains("race/tools", markdown, StringComparison.Ordinal);
+            Assert.Contains("仅从程序集元数据观察到的自定义 XML Loader 签名",
+                markdown, StringComparison.Ordinal);
+            Assert.Contains("LoadDataFromXmlCustom", markdown, StringComparison.Ordinal);
 
             var csv = FieldCoverageReport.GenerateSampleCsv(scan);
             Assert.StartsWith("def_type,xml_path,package,class_context,source_relative_path,source_sha256,observations,evidence_status,assembly_file_name,assembly_name,assembly_version,assembly_mvid,assembly_sha256\r\n",
