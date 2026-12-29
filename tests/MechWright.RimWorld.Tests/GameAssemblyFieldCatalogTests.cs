@@ -70,6 +70,13 @@ public sealed class GameAssemblyFieldCatalogTests
         Assert.Contains(collections, x => x.Path == "race/customPayloads" &&
             x.ElementType == "MechWright.RimWorld.Tests.FixtureModels.FixturePayload");
         Assert.Equal(4, collections.Count);
+        var customLoader = Assert.Single(catalog.CustomXmlLoaders.Where(x =>
+            x.DeclaringType.EndsWith(".FixturePayload", StringComparison.Ordinal)));
+        Assert.Equal("LoadDataFromXmlCustom", customLoader.MethodName);
+        Assert.Equal("System.Void", customLoader.ReturnType);
+        Assert.Equal(["System.Xml.XmlNode"], customLoader.ParameterTypes);
+        Assert.True(customLoader.IsPublic);
+        Assert.False(customLoader.IsStatic);
         Assert.Contains(catalog.For("PawnKindDef"), x =>
             x.Path == "combatPower" && x.Kind == "Number");
     }
@@ -176,6 +183,8 @@ namespace MechWright.RimWorld.Tests.FixtureModels
     public sealed class FixturePayload
     {
         public float amount;
+        public void LoadDataFromXmlCustom(System.Xml.XmlNode node) { }
+        public void LoadDataFromXmlCustom(string ignored) { }
     }
 
     public class InheritedRaceProperties
