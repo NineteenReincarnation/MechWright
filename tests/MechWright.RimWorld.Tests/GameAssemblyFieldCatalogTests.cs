@@ -74,7 +74,7 @@ public sealed class GameAssemblyFieldCatalogTests
             x.DeclaringType.EndsWith(".FixturePayload", StringComparison.Ordinal)));
         Assert.Equal("LoadDataFromXmlCustom", customLoader.MethodName);
         Assert.Equal("System.Void", customLoader.ReturnType);
-        Assert.Equal(["System.Xml.XmlNode"], customLoader.ParameterTypes);
+        Assert.Equal(new[] { "System.Xml.XmlNode" }, customLoader.ParameterTypes);
         Assert.True(customLoader.IsPublic);
         Assert.False(customLoader.IsStatic);
         Assert.Contains(catalog.For("PawnKindDef"), x =>
