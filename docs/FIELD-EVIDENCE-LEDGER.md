@@ -162,3 +162,13 @@ Array signature formatting now distinguishes SZArray `T[]`, non-vector rank-one 
 - JSON exports the same inventory as `DllCollectionCandidates`; each row carries DefType, member path and kind, generic definition/arity, element or key/value type, DeclaringType, inherited status, and the fixed evidence label `仅在 DLL 中观察到`.
 - This report shape is metadata provenance only. It does not establish XML `li[]`, dictionary child-name mapping, a custom loader's parsing semantics, XML writeability, roundtrip success, or game loading.
 - A synthetic report test checks the separation of collection candidates from XML sample `Rows`. The fixture is not an official RimWorld assembly or XML corpus.
+
+
+## 2026-12-29 custom XML loader signature inventory
+
+- GameAssemblyFieldCatalog now enumerates metadata methods named LoadDataFromXmlCustom and retains only the exact signature System.Void LoadDataFromXmlCustom(System.Xml.XmlNode). Records include declaring CLR type, return and parameter types, generic parameter count, public visibility, and static status.
+- The scan reads ECMA-335 metadata only; it does not load or execute the assembly, invoke the method, inspect method bodies, or infer how child XML nodes are interpreted. The inventory is DLL-only evidence, not a parser schema or XML-writability proof.
+- JSON exports a separate DllCustomXmlLoaders array; Markdown has a dedicated section. These records are not merged into XML sample Rows, scalar Field/Property candidates, or collection candidates.
+- Synthetic fixture tests include one exact XmlNode overload and a same-name string overload; only the exact signature is inventoried. The fixture is not an official RimWorld binary.
+- Public RimWorld Wiki documentation describes the custom loader route and a StatModifier example. This is external documentation/sample evidence, not a scan of the user's installed Core/DLC binaries. No field is promoted to confirmed XML-writable.
+- Remaining gaps: custom method implementations and invocation behavior, constructors, custom loader-to-XML path association, actual Core/DLC samples, and game-loader roundtrip.
