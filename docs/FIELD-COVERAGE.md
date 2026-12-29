@@ -368,3 +368,18 @@
 - Synthetic metadata tests cover `List<string>`, `List<FixturePayload>`, inherited `List<int>`, and `Dictionary<string,float>` on a Property. The fixture Def names remain `MP_`-prefixed where XML Defs are created.
 - Evidence status: **仅在 DLL 中观察到** for the metadata candidates in a target assembly scan. Synthetic test assembly observations are implementation tests only, not official RimWorld evidence. No field is promoted to confirmed XML-writable.
 - No official Core/DLC installation or in-game load test was available in this run. Total field coverage remains unknown.
+
+
+## Custom XML Loader metadata (2026-12-29)
+
+| Capability | Status | Evidence boundary |
+| --- | --- | --- |
+| Exact void LoadDataFromXmlCustom(XmlNode) signature discovery | Implemented | DLL-only method metadata |
+| Declaring CLR type and visibility/static flags | Implemented | DLL-only method metadata |
+| JSON DllCustomXmlLoaders export | Implemented | Separate from XML sample rows |
+| Markdown custom-loader section | Implemented | Signature only |
+| Method body / parser behavior | Unverified | Not executed or decompiled |
+| Loader signature ↔ XML path / Class association | Unverified | Requires actual XML context and runtime evidence |
+| XML writeability / roundtrip / game load | Unverified | No official install scan or game-loader test |
+
+The exact signature inventory is not a custom XML schema. Do not infer that every class with the method is used by a unit-related Def, or that its method is invoked for a particular XML node. No confirmed-XML-writable field was added.
