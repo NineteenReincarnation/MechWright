@@ -41,18 +41,27 @@ public sealed class GameAssemblyFieldCatalog
         int Arity, string? ElementType, string? KeyType, string? ValueType,
         string DeclaringType, bool IsInherited);
 
+    /// <summary>Method-signature matches only; method presence does not reveal parser behavior.</summary>
+    public sealed record CustomXmlLoader(
+        string DeclaringType, string MethodName, string ReturnType,
+        IReadOnlyList<string> ParameterTypes, int GenericParameterCount,
+        bool IsPublic, bool IsStatic);
+
     private readonly IReadOnlyDictionary<string, IReadOnlyList<Field>> _fields;
     private readonly IReadOnlyDictionary<string, IReadOnlyList<Property>> _properties;
     private readonly IReadOnlyDictionary<string, IReadOnlyList<CollectionMember>> _collections;
+    private readonly IReadOnlyList<CustomXmlLoader> _customXmlLoaders;
     private GameAssemblyFieldCatalog(
         IReadOnlyDictionary<string, IReadOnlyList<Field>> fields,
         IReadOnlyDictionary<string, IReadOnlyList<Property>> properties,
         IReadOnlyDictionary<string, IReadOnlyList<CollectionMember>> collections,
+        IReadOnlyList<CustomXmlLoader> customXmlLoaders,
         AssemblyIdentity? identity = null)
     {
         _fields = fields;
         _properties = properties;
         _collections = collections;
+        _customXmlLoaders = customXmlLoaders;
         Identity = identity;
     }
 
@@ -61,7 +70,8 @@ public sealed class GameAssemblyFieldCatalog
     public static GameAssemblyFieldCatalog Empty { get; } =
         new(new Dictionary<string, IReadOnlyList<Field>>(StringComparer.Ordinal),
             new Dictionary<string, IReadOnlyList<Property>>(StringComparer.Ordinal),
-            new Dictionary<string, IReadOnlyList<CollectionMember>>(StringComparer.Ordinal));
+            new Dictionary<string, IReadOnlyList<CollectionMember>>(StringComparer.Ordinal),
+            []);
 
     public IReadOnlyList<Field> For(string defType) =>
         _fields.GetValueOrDefault(defType) ?? [];
@@ -75,6 +85,8 @@ public sealed class GameAssemblyFieldCatalog
     public int Count => _fields.Values.Sum(x => x.Count);
     public int PropertyCount => _properties.Values.Sum(x => x.Count);
     public int CollectionCount => _collections.Values.Sum(x => x.Count);
+
+    public IReadOnlyList<CustomXmlLoader> CustomXmlLoaders => _customXmlLoaders;
 
     /// <summary>Formats an ECMA-335 array signature without conflating SZArray and MDArray.</summary>
     public static string FormatArrayTypeName(string elementType, int rank, bool isSzArray)
@@ -166,7 +178,35 @@ public sealed class GameAssemblyFieldCatalog
                 .ThenBy(x => x.MemberKind, StringComparer.Ordinal)
                 .ThenBy(x => x.DeclaringType, StringComparer.Ordinal).ToArray();
         }
-        return new GameAssemblyFieldCatalog(outputs, propertyOutputs, collectionOutputs, identity);
+        var customLoaders = new List<CustomXmlLoader>();
+        foreach (var handle in reader.TypeDefinitions)
+        {
+            token.ThrowIfCancellationRequested();
+            var type = reader.GetTypeDefinition(handle);
+            var declaring = FullName(reader.GetString(type.Namespace), reader.GetString(type.Name));
+            foreach (var methodHandle in type.GetMethods())
+            {
+                var method = reader.GetMethodDefinition(methodHandle);
+                if (!string.Equals(reader.GetString(method.Name), "LoadDataFromXmlCustom",
+                    StringComparison.Ordinal)) continue;
+                MethodSignature<string> methodSignature;
+                try { methodSignature = method.DecodeSignature(signature, null); }
+                catch (BadImageFormatException) { continue; }
+                var parameters = methodSignature.ParameterTypes.ToArray();
+                // Keep only the exact documented XML-node entry-point shape.
+                // This is still metadata evidence, not proof of invocation or behavior.
+                if (methodSignature.ReturnType != "System.Void" ||
+                    parameters.Length != 1 || parameters[0] != "System.Xml.XmlNode")
+                    continue;
+                customLoaders.Add(new CustomXmlLoader(
+                    declaring, "LoadDataFromXmlCustom", methodSignature.ReturnType,
+                    parameters, methodSignature.GenericParameterCount,
+                    (method.Attributes & MethodAttributes.MemberAccessMask) == MethodAttributes.Public,
+                    (method.Attributes & MethodAttributes.Static) != 0));
+            }
+        }
+        return new GameAssemblyFieldCatalog(outputs, propertyOutputs, collectionOutputs,
+            customLoaders.OrderBy(x => x.DeclaringType, StringComparer.Ordinal).ToArray(), identity);
     }
 
     private static void Collect(MetadataReader reader, TypeDefinitionHandle root,
