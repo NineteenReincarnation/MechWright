@@ -156,6 +156,24 @@ public static class FieldCoverageReport
             }
         result.AppendLine();
 
+        result.AppendLine("## 仅从程序集元数据观察到的自定义 XML Loader 签名");
+        result.AppendLine();
+        result.AppendLine("> 仅记录精确匹配 void LoadDataFromXmlCustom(System.Xml.XmlNode) 的方法签名；不执行方法，也不推断解析规则。");
+        result.AppendLine();
+        result.AppendLine("| 声明类型 | 方法 | 返回类型 | 参数类型 | 泛型参数 | Public | Static |");
+        result.AppendLine("| --- | --- | --- | --- | ---: | --- | --- |");
+        foreach (var loader in scan.GameFields.CustomXmlLoaders)
+        {
+            result.Append("| ").Append(Escape(loader.DeclaringType)).Append(" | ")
+                .Append(Escape(loader.MethodName)).Append(" | ")
+                .Append(Escape(loader.ReturnType)).Append(" | ")
+                .Append(Escape(string.Join(", ", loader.ParameterTypes))).Append(" | ")
+                .Append(loader.GenericParameterCount.ToString(CultureInfo.InvariantCulture)).Append(" | ")
+                .Append(loader.IsPublic ? "是" : "否").Append(" | ")
+                .Append(loader.IsStatic ? "是" : "否").AppendLine(" |");
+        }
+        result.AppendLine();
+
         result.AppendLine("## 仅从程序集元数据推导的 CLR 属性");
         result.AppendLine();
         result.AppendLine("> 以下均为 DLL 元数据候选；Getter / Setter 可见性不证明 RimWorld XML Loader 会写入该属性。");
@@ -278,6 +296,18 @@ public static class FieldCoverageReport
                     .ThenBy(x => x.Path, StringComparer.Ordinal)
                     .ThenBy(x => x.MemberKind, StringComparer.Ordinal)
                     .ThenBy(x => x.DeclaringType, StringComparer.Ordinal).ToArray(),
+            DllCustomXmlLoaders = scan.GameFields.CustomXmlLoaders
+                .Select(loader => new
+                {
+                    loader.DeclaringType,
+                    loader.MethodName,
+                    loader.ReturnType,
+                    loader.ParameterTypes,
+                    loader.GenericParameterCount,
+                    loader.IsPublic,
+                    loader.IsStatic,
+                    Evidence = "仅在 DLL 中观察到"
+                }).ToArray(),
             Packages = scan.Packages.OrderBy(x => x.Name, StringComparer.Ordinal)
                 .Select(x => new { x.Name, x.Present, x.DefinitionCount }).ToArray(),
             WarningCount = scan.Warnings.Count,
