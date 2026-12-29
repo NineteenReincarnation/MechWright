@@ -88,6 +88,8 @@ public sealed class FieldCoverageReportTests
                 fixtureLoader.GetProperty("ParameterTypes")[0].GetString());
             Assert.Equal("仅在 DLL 中观察到",
                 fixtureLoader.GetProperty("Evidence").GetString());
+            Assert.DoesNotContain(customLoaders, x =>
+                x.GetProperty("ParameterTypes")[0].GetString() == "System.String");
 
             var markdown = FieldCoverageReport.Generate(scan);
             Assert.Contains("仅从程序集元数据推导的 CLR 属性", markdown,
