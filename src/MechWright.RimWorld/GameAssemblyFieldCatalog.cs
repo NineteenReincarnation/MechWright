@@ -465,6 +465,7 @@ public sealed class GameAssemblyFieldCatalog
         public string GetPointerType(string type) => type + "*";
         public string GetPrimitiveType(PrimitiveTypeCode type) => type switch
         {
+            PrimitiveTypeCode.Void => "System.Void",
             PrimitiveTypeCode.Boolean => "System.Boolean",
             PrimitiveTypeCode.Byte => "System.Byte",
             PrimitiveTypeCode.SByte => "System.SByte",
