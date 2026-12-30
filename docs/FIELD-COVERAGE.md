@@ -383,3 +383,10 @@
 | XML writeability / roundtrip / game load | Unverified | No official install scan or game-loader test |
 
 The exact signature inventory is not a custom XML schema. Do not infer that every class with the method is used by a unit-related Def, or that its method is invoked for a particular XML node. No confirmed-XML-writable field was added.
+
+## 2026-12-30 增量：CustomXmlLoader 签名筛选修正
+
+- 复核 Run #467 后发现 PE 签名格式化器遗漏 `PrimitiveTypeCode.Void → System.Void` 映射，导致有效的 `void LoadDataFromXmlCustom(XmlNode)` 方法被错误过滤。
+- 已补充 Void 原始类型映射；此修正影响 DLL-only 方法发现，不改变 XML 字段插入权限。
+- 验收状态：Run #467 的 Restore / Build 成功，但 Tests 为 177 passed、2 failed；修正后的提交需要新的 CI 结果。不得将 Run #467 记为通过。
+- 本轮新增已确认可写入 XML 字段：0；官方 Core + 全 DLC 扫描数量及覆盖率仍未知。
