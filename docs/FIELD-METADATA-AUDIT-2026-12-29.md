@@ -44,3 +44,11 @@ Public documentation describes the custom loader mechanism and a StatModifier ex
 2. Add actual official installation scan evidence when available, preserving package/path/hash provenance.
 3. Add an explicitly labeled unknown/unverified category for candidate XML structures and continue specialized editors only after sample and loader evidence agree.
 4. Verify CI for this source commit before considering implementation accepted.
+
+## 2026-12-30 CI failure and correction
+
+- Rechecked push workflow Run [#467](https://github.com/NineteenReincarnation/MechWright/actions/runs/52579749905) for HEAD `bfd6919c30c84b496510e68b1e6857cad96220e6`.
+- Restore and Release Build succeeded (0 build errors); Tests failed: 177 passed, 2 failed.
+- Both failures were the custom-loader fixture assertions. The metadata signature provider did not map ECMA-335 `PrimitiveTypeCode.Void` to canonical `System.Void`, so the exact custom-loader signature filter silently omitted valid methods. This is a scanner defect, not an environment failure.
+- Corrected `MetadataTypeNames.GetPrimitiveType` to return `System.Void` for `PrimitiveTypeCode.Void`. Existing exact-signature tests exercise the corrected branch; no XML field was promoted.
+- The correction commit requires a new CI run. It has not been built or tested locally in this automation run, and no official game assembly was available for a production count.
