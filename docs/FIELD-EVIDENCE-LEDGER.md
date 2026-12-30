@@ -172,3 +172,7 @@ Array signature formatting now distinguishes SZArray `T[]`, non-vector rank-one 
 - Synthetic fixture tests include one exact XmlNode overload and a same-name string overload; only the exact signature is inventoried. The fixture is not an official RimWorld binary.
 - Public RimWorld Wiki documentation describes the custom loader route and a StatModifier example. This is external documentation/sample evidence, not a scan of the user's installed Core/DLC binaries. No field is promoted to confirmed XML-writable.
 - Remaining gaps: custom method implementations and invocation behavior, constructors, custom loader-to-XML path association, actual Core/DLC samples, and game-loader roundtrip.
+
+## 2026-12-30 CI 失败根因与修正
+
+Run #467（HEAD `bfd6919c`）完成 Restore 与 Release Build，但测试为 177 passed / 2 failed。两项失败均因自定义 Loader 签名扫描器将 ECMA-335 的 `PrimitiveTypeCode.Void` 格式化为非规范名称，无法命中要求的 `System.Void`。已在元数据签名提供器中显式映射为 `System.Void`。该项属于 DLL 元数据识别正确性，不是 XML 可写性证据。修正后的 CI 尚待运行；不得把失败的 Run #467 视为通过。
