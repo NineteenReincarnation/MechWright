@@ -17,6 +17,43 @@ public static class FieldCoverageReport
         "DamageDef", "EffecterDef", "SoundDef", "StatDef"
     ];
 
+    private sealed record LoaderClassContextMatch(
+        string DefType, string Path, string Package, string ClassContext,
+        string SourceRelativePath, string SourceSha256,
+        IReadOnlyList<string> MatchingLoaderDeclaringTypes);
+
+    /// <summary>
+    /// Associates only explicit XML Class values that exactly equal a discovered
+    /// CLR loader DeclaringType. This is a provenance join, not proof the loader
+    /// is invoked for the observed node or that its parser accepts the sample.
+    /// </summary>
+    private static IReadOnlyList<LoaderClassContextMatch> FindLoaderClassContextMatches(
+        DefCatalog.CatalogScan scan)
+    {
+        var loaders = scan.GameFields.CustomXmlLoaders
+            .Select(x => x.DeclaringType).ToHashSet(StringComparer.Ordinal);
+        return scan.NativeFields.EvidenceRows
+            .Where(x => !string.IsNullOrWhiteSpace(x.ClassContext))
+            .SelectMany(row => row.ClassContext.Split(" / ", StringSplitOptions.RemoveEmptyEntries)
+                .Select(context =>
+                {
+                    var separator = context.IndexOf(':');
+                    return separator < 0 ? null : context[(separator + 1)..];
+                })
+                .Where(className => !string.IsNullOrWhiteSpace(className))
+                .Distinct(StringComparer.Ordinal)
+                .Select(className => new LoaderClassContextMatch(
+                    row.DefType, row.Path, row.Package, row.ClassContext,
+                    row.SourceRelativePath, row.SourceSha256,
+                    loaders.Contains(className!) ? [className!] : [])))
+            .OrderBy(x => x.DefType, StringComparer.Ordinal)
+            .ThenBy(x => x.Path, StringComparer.Ordinal)
+            .ThenBy(x => x.Package, StringComparer.Ordinal)
+            .ThenBy(x => x.ClassContext, StringComparer.Ordinal)
+            .ThenBy(x => x.SourceRelativePath, StringComparer.Ordinal)
+            .ToArray();
+    }
+
     public static string Generate(DefCatalog.CatalogScan scan)
     {
         ArgumentNullException.ThrowIfNull(scan);
@@ -174,6 +211,28 @@ public static class FieldCoverageReport
         }
         result.AppendLine();
 
+        result.AppendLine("## XML Class 上下文与自定义 Loader 的精确名称关联");
+        result.AppendLine();
+        result.AppendLine("> 仅当样本中的显式 Class 值与 DLL Loader 的 DeclaringType 完全相等时才记录匹配；不解析别名、不推断继承或运行时分派。");
+        result.AppendLine("> 匹配只表示同名证据同时存在，不证明该节点实际调用 Loader，也不证明解析成功。");
+        result.AppendLine();
+        result.AppendLine("| Def 类型 | XML 路径 | 包 | 显式 Class 上下文 | 来源文件 | 精确匹配的 Loader 声明类型 | 样本证据 | DLL 证据 |");
+        result.AppendLine("| --- | --- | --- | --- | --- | --- | --- | --- |");
+        foreach (var match in FindLoaderClassContextMatches(scan))
+        {
+            result.Append("| ").Append(Escape(match.DefType)).Append(" | ")
+                .Append(Escape(match.Path)).Append(" | ")
+                .Append(Escape(match.Package)).Append(" | ")
+                .Append(Escape(match.ClassContext)).Append(" | ")
+                .Append(Escape(match.SourceRelativePath)).Append(" | ")
+                .Append(Escape(string.Join(", ", match.MatchingLoaderDeclaringTypes))).Append(" | ")
+                .Append("仅在样本出现").Append(" | ")
+                .Append(match.MatchingLoaderDeclaringTypes.Count > 0
+                    ? "仅在 DLL 中观察到" : "无精确匹配")
+                .AppendLine(" |");
+        }
+        result.AppendLine();
+
         result.AppendLine("## 仅从程序集元数据推导的 CLR 属性");
         result.AppendLine();
         result.AppendLine("> 以下均为 DLL 元数据候选；Getter / Setter 可见性不证明 RimWorld XML Loader 会写入该属性。");
@@ -296,6 +355,22 @@ public static class FieldCoverageReport
                     .ThenBy(x => x.Path, StringComparer.Ordinal)
                     .ThenBy(x => x.MemberKind, StringComparer.Ordinal)
                     .ThenBy(x => x.DeclaringType, StringComparer.Ordinal).ToArray(),
+            LoaderClassContextMatches = FindLoaderClassContextMatches(scan)
+                .Select(match => new
+                {
+                    match.DefType,
+                    match.Path,
+                    match.Package,
+                    match.ClassContext,
+                    match.SourceRelativePath,
+                    match.SourceSha256,
+                    match.MatchingLoaderDeclaringTypes,
+                    SampleEvidence = "仅在样本出现",
+                    LoaderEvidence = match.MatchingLoaderDeclaringTypes.Count > 0
+                        ? "仅在 DLL 中观察到" : (string?)null,
+                    ExactNameMatchOnly = true,
+                    GameLoadVerified = false
+                }).ToArray(),
             DllCustomXmlLoaders = scan.GameFields.CustomXmlLoaders
                 .Select(loader => new
                 {

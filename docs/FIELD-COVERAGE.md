@@ -390,3 +390,11 @@ The exact signature inventory is not a custom XML schema. Do not infer that ever
 - 已补充 Void 原始类型映射；此修正影响 DLL-only 方法发现，不改变 XML 字段插入权限。
 - 验收状态：Run #467 的 Restore / Build 成功，但 Tests 为 177 passed、2 failed；修正后的提交需要新的 CI 结果。不得将 Run #467 记为通过。
 - 本轮新增已确认可写入 XML 字段：0；官方 Core + 全 DLC 扫描数量及覆盖率仍未知。
+
+## 2026-12-31 增量：显式 XML Class 与 Loader 声明类型的精确关联
+
+- 字段证据报告新增 LoaderClassContextMatches，只将 NativeFieldCatalog.EvidenceRows 中显式记录的 Class 值与 DLL 中 LoadDataFromXmlCustom(XmlNode) 的 DeclaringType 做 Ordinal 完全相等匹配。
+- 匹配结果保留 Def 类型、XML 路径、包、原始 Class 上下文、来源相对路径和源文件 SHA-256；未匹配项仍保留为空，不按短类名、继承关系或程序集搜索路径猜测。
+- 报告同时保留两条独立证据：XML 上下文为“仅在样本出现”，匹配的 Loader 签名仍为“仅在 DLL 中观察到”。新增字段 GameLoadVerified=false 明确禁止把名称相等升级为游戏加载证据。
+- 新增合成测试：显式 Class 与合成程序集中的 FixturePayload Loader 完全匹配，并断言两种证据等级不合并。该测试不是官方 RimWorld DLL 或真实游戏 Loader 验证。
+- 本轮没有新增“已确认可写入 XML”字段；没有官方 Core/DLC 安装样本，覆盖率仍未知。

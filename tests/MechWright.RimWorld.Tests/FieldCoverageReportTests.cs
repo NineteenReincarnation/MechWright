@@ -25,7 +25,8 @@ public sealed class FieldCoverageReportTests
         try
         {
             const string xml = "<Defs><ThingDef><defName>MP_EvidenceFixture</defName>" +
-                "<statBases><MoveSpeed>4.2</MoveSpeed></statBases></ThingDef></Defs>";
+                "<statBases Class=\"MechWright.RimWorld.Tests.FixtureModels.FixturePayload\">" +
+                "<MoveSpeed>4.2</MoveSpeed></statBases></ThingDef></Defs>";
             var file = Path.Combine(defs, "Units.xml");
             await File.WriteAllTextAsync(file, xml, new UTF8Encoding(false));
             var expectedHash = Convert.ToHexString(SHA256.HashData(
@@ -91,6 +92,17 @@ public sealed class FieldCoverageReportTests
             Assert.DoesNotContain(customLoaders, x =>
                 x.GetProperty("ParameterTypes")[0].GetString() == "System.String");
 
+            var loaderMatches = json.RootElement.GetProperty("LoaderClassContextMatches")
+                .EnumerateArray().ToArray();
+            var loaderMatch = Assert.Single(loaderMatches.Where(x =>
+                x.GetProperty("Path").GetString() == "statBases/MoveSpeed"));
+            Assert.Equal("MechWright.RimWorld.Tests.FixtureModels.FixturePayload",
+                loaderMatch.GetProperty("MatchingLoaderDeclaringTypes")[0].GetString());
+            Assert.Equal("仅在样本出现", loaderMatch.GetProperty("SampleEvidence").GetString());
+            Assert.Equal("仅在 DLL 中观察到", loaderMatch.GetProperty("LoaderEvidence").GetString());
+            Assert.True(loaderMatch.GetProperty("ExactNameMatchOnly").GetBoolean());
+            Assert.False(loaderMatch.GetProperty("GameLoadVerified").GetBoolean());
+
             var markdown = FieldCoverageReport.Generate(scan);
             Assert.Contains("仅从程序集元数据推导的 CLR 属性", markdown,
                 StringComparison.Ordinal);
@@ -101,6 +113,8 @@ public sealed class FieldCoverageReportTests
             Assert.Contains("仅从程序集元数据观察到的自定义 XML Loader 签名",
                 markdown, StringComparison.Ordinal);
             Assert.Contains("LoadDataFromXmlCustom", markdown, StringComparison.Ordinal);
+            Assert.Contains("XML Class 上下文与自定义 Loader 的精确名称关联", markdown, StringComparison.Ordinal);
+            Assert.Contains("FixturePayload", markdown, StringComparison.Ordinal);
 
             var csv = FieldCoverageReport.GenerateSampleCsv(scan);
             Assert.StartsWith("def_type,xml_path,package,class_context,source_relative_path,source_sha256,observations,evidence_status,assembly_file_name,assembly_name,assembly_version,assembly_mvid,assembly_sha256\r\n",

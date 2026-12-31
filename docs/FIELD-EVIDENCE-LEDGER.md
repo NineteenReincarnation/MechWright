@@ -176,3 +176,10 @@ Array signature formatting now distinguishes SZArray `T[]`, non-vector rank-one 
 ## 2026-12-30 CI 失败根因与修正
 
 Run #467（HEAD `bfd6919c`）完成 Restore 与 Release Build，但测试为 177 passed / 2 failed。两项失败均因自定义 Loader 签名扫描器将 ECMA-335 的 `PrimitiveTypeCode.Void` 格式化为非规范名称，无法命中要求的 `System.Void`。已在元数据签名提供器中显式映射为 `System.Void`。该项属于 DLL 元数据识别正确性，不是 XML 可写性证据。修正后的 CI 尚待运行；不得把失败的 Run #467 视为通过。
+
+## 2026-12-31：XML ClassContext ↔ Loader 的精确名称关联
+
+- 新增报告关联只使用样本中显式 Class 属性值与 CLR Loader DeclaringType 的序数完全相等比较。
+- 匹配记录仍保留样本证据与 DLL 签名证据两个等级；GameLoadVerified 固定为 false。
+- 未实现短类名解析、程序集别名解析、父类/接口继承推断、运行时 Class 解析或 Loader 方法体语义分析。没有匹配不表示没有自定义解析器；匹配也不表示方法必然被调用。
+- 测试使用合成程序集与合成 XML，不能计入官方游戏字段覆盖数。
