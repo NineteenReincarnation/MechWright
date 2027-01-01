@@ -183,7 +183,6 @@ public sealed class GameAssemblyTypeCatalog
             var parent = type.GetDeclaringType();
             if (!parent.IsNil)
             {
-                var p = reader.GetTypeDefinition(parent);
                 var parentName = GetTypeFromDefinition(reader, parent, rawKind);
                 return parentName + "+" + name;
             }
