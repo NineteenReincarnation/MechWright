@@ -103,6 +103,27 @@ public sealed class GameAssemblyFieldCatalogTests
     }
 
     [Fact]
+    public void ReadsClrInheritanceAndInterfaceMetadataWithoutClaimingXmlSupport()
+    {
+        var catalog = GameAssemblyTypeCatalog.Read(
+            typeof(FixtureModels.DerivedComponentProperties).Assembly.Location);
+        var baseType = Assert.IsType<GameAssemblyTypeCatalog.TypeEntry>(
+            catalog.Find(typeof(FixtureModels.BaseComponentProperties).FullName!));
+        var derived = Assert.IsType<GameAssemblyTypeCatalog.TypeEntry>(
+            catalog.Find(typeof(FixtureModels.DerivedComponentProperties).FullName!));
+
+        Assert.Equal(typeof(object).FullName, baseType.BaseType);
+        Assert.True(baseType.IsAbstract);
+        Assert.False(baseType.IsSealed);
+        Assert.Equal(typeof(FixtureModels.BaseComponentProperties).FullName, derived.BaseType);
+        Assert.True(derived.IsSealed);
+        Assert.Contains(typeof(FixtureModels.IFixtureMarker).FullName!, derived.Interfaces);
+        Assert.Equal(derived.FullName, Assert.Single(catalog.DerivedFrom(baseType.FullName)).FullName);
+        Assert.Equal(typeof(FixtureModels.DerivedComponentProperties).Assembly.GetName().Name,
+            catalog.Identity.Name);
+    }
+
+    [Fact]
     public void RejectsNonAssembliesWithoutAttemptingToLoadThem()
     {
         var file = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".dll");
@@ -169,6 +190,10 @@ public sealed class GameAssemblyFieldCatalogTests
 
 namespace MechWright.RimWorld.Tests.FixtureModels
 {
+    public interface IFixtureMarker { }
+    public abstract class BaseComponentProperties { }
+    public sealed class DerivedComponentProperties : BaseComponentProperties, IFixtureMarker { }
+
     public class FakeDef
     {
         public string description = "";
