@@ -194,6 +194,9 @@ public sealed class GameAssemblyTypeCatalog
         {
             var type = reader.GetTypeReference(handle);
             var name = reader.GetString(type.Name);
+            if (type.ResolutionScope.Kind == HandleKind.TypeReference)
+                return GetTypeFromReference(reader,
+                    (TypeReferenceHandle)type.ResolutionScope, rawKind) + "+" + name;
             var ns = reader.GetString(type.Namespace);
             return ns.Length == 0 ? name : ns + "." + name;
         }
