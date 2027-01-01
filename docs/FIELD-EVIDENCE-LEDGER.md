@@ -183,3 +183,11 @@ Run #467（HEAD `bfd6919c`）完成 Restore 与 Release Build，但测试为 177
 - 匹配记录仍保留样本证据与 DLL 签名证据两个等级；GameLoadVerified 固定为 false。
 - 未实现短类名解析、程序集别名解析、父类/接口继承推断、运行时 Class 解析或 Loader 方法体语义分析。没有匹配不表示没有自定义解析器；匹配也不表示方法必然被调用。
 - 测试使用合成程序集与合成 XML，不能计入官方游戏字段覆盖数。
+
+## 2027-01-01 CLR type hierarchy inventory
+
+- `GameAssemblyTypeCatalog` records type identity, BaseType, implemented interface names, nested declaring type, generic arity, visibility, abstract/sealed/interface flags from one exact PE byte snapshot.
+- Its assembly identity contains file name, CLR assembly name/version, module MVID and SHA-256. These identify the inspected artifact, not the RimWorld product build or active runtime assembly.
+- Type existence and inheritance are DLL-only metadata evidence. A type's presence, public visibility, or assignability inferred from a partial metadata graph does not prove XML Class support.
+- Synthetic fixtures cover one abstract base, one sealed derived type and one implemented interface. No official game assembly or DLC XML was scanned in this change.
+- Keep XML Class-to-member compatibility as unverified until the target member's expected CLR type, full base/interface closure, assembly resolution and game loader behavior are independently established.
