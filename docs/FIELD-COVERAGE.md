@@ -398,3 +398,17 @@ The exact signature inventory is not a custom XML schema. Do not infer that ever
 - 报告同时保留两条独立证据：XML 上下文为“仅在样本出现”，匹配的 Loader 签名仍为“仅在 DLL 中观察到”。新增字段 GameLoadVerified=false 明确禁止把名称相等升级为游戏加载证据。
 - 新增合成测试：显式 Class 与合成程序集中的 FixturePayload Loader 完全匹配，并断言两种证据等级不合并。该测试不是官方 RimWorld DLL 或真实游戏 Loader 验证。
 - 本轮没有新增“已确认可写入 XML”字段；没有官方 Core/DLC 安装样本，覆盖率仍未知。
+
+## 2027-01-01 增量：CLR 类型继承与接口目录
+
+- 新增只读 `GameAssemblyTypeCatalog`，使用 `PEReader` / `System.Reflection.Metadata` 读取单个程序集的类型定义，不加载或执行游戏程序集。
+- 每个类型记录完整名称、BaseType、接口实现、嵌套声明类型、泛型参数数量、可见性、抽象/密封/接口标志；另提供精确名称查询与直接派生类型查询。
+- 该目录仅说明**所选 PE 文件中的 CLR 类型形状**。BaseType / interface 解析到外部程序集时保留其元数据名称；它不证明当前游戏加载环境中类型可解析、不证明 XML `Class` 对某个成员合法，也不证明 RimWorld 会实例化或反序列化该类型。
+- 新增合成程序集测试，覆盖抽象基类、密封派生类、接口实现和直接派生查询。测试程序集不是官方 Assembly-CSharp.dll。
+- 本轮没有本机官方 Core / DLC XML 与 Assembly-CSharp.dll 扫描结果；没有新增 `confirmed_xml_writable` 字段，覆盖率仍未知。
+
+### 下一步
+
+1. 将类型目录与 XML `Class` 关联时，增加目标成员声明类型的可赋值性检查；跨程序集父类/接口无法解析时必须标为 unknown。
+2. 扩展为完整 BaseType 链与接口闭包，明确区分直接派生和间接派生。
+3. 仅将类型关联结果作为编辑器候选筛选，不自动改写 `Class` 或创建字段。
